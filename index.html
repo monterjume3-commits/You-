@@ -127,11 +127,15 @@ const cur=S.stocks.find(s=>s.sym===pick);
 if(cur){for(const k in cur)if(f.elements[k])f.elements[k].value=cur[k]??'';analyze(cur)}
 let filled=!!cur;
 f.elements.sym.onchange=()=>{const n=f.elements.sym.value.trim().toUpperCase();if(S.stocks.some(s=>s.sym===n)){pick=n;render()}else if(filled){filled=false;F.forEach(([k])=>f.elements[k].value='');result.replaceChildren(h('small',{},'หุ้นใหม่ กรอกตัวเลขแล้วกดคำนวณ'))}};
-let shown=S.stocks;
-if(!marked&&!allStocks&&shown.length>3){shown=shown.slice(-3);if(cur&&!shown.includes(cur))shown=[cur,...shown.slice(1)]}
 const chips=h('div',{className:'months',style:'flex-wrap:wrap;margin-top:8px'},
-shown.map(s=>marked?btn((marked.has(s.sym)?'✓ ':'')+s.sym,()=>{marked.has(s.sym)?marked.delete(s.sym):marked.add(s.sym);render()},marked.has(s.sym)?'on':''):btn(s.sym,()=>{pick=s.sym;render()},s.sym===pick?'on':'')));
-const more=!marked&&S.stocks.length>3?btn(allStocks?'ซ่อน ▴':'ดูทั้งหมด ('+S.stocks.length+') ▾',()=>{allStocks=!allStocks;render()}):h('span',{});
+S.stocks.map(s=>marked?btn((marked.has(s.sym)?'✓ ':'')+s.sym,()=>{marked.has(s.sym)?marked.delete(s.sym):marked.add(s.sym);render()},marked.has(s.sym)?'on':''):btn(s.sym,()=>{pick=s.sym;render()},s.sym===pick?'on':'')));
+const more=btn('',()=>{allStocks=!allStocks;render()});more.hidden=true;
+// ย่อให้เหลือแถวเดียว ปุ่มดูทั้งหมดขึ้นเฉพาะตอนแถวแรกเต็ม
+const fit=()=>{if(marked||!chips.isConnected)return;const all=[...chips.children];all.forEach(c=>c.hidden=false);
+const wraps=()=>{const v=all.filter(c=>!c.hidden);return v.length>1&&v.at(-1).offsetTop>v[0].offsetTop};
+const over=wraps();more.hidden=!over;more.textContent=allStocks?'ซ่อน ▴':'ดูทั้งหมด ('+all.length+') ▾';
+if(over&&!allStocks)for(const c of all){if(!wraps())break;if(c.textContent!==pick)c.hidden=true}};
+queueMicrotask(fit);document.fonts?.ready.then(fit);onresize=fit;
 let tools='';
 if(marked){
 const drop=btn('ลบที่เลือก ('+marked.size+')',()=>{if(!drop.dataset.sure){drop.dataset.sure=1;drop.textContent='ยืนยันลบ ('+marked.size+')';return}S.stocks=S.stocks.filter(s=>!marked.has(s.sym));if(marked.has(pick))pick='';marked=null;save()},'main');
