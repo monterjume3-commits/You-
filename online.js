@@ -27,7 +27,7 @@ addEventListener('online',sync);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 
 function account(){
- if(!sb)return card(h('h2',{},'บัญชีและซิงก์'),h('small',{},'ยังไม่ได้ตั้งค่า ใส่ url และ key ใน config.js ตาม README'));
+ if(!sb)return card(h('h2',{},'☁️ ซิงก์และ AI สรุป'),h('small',{},'ยังไม่เปิดใช้ ต้องตั้งค่า Supabase'));
  const m=h('small',{id:'syncmsg'},msg);
  if(user)return card(h('h2',{},'บัญชีและซิงก์'),h('small',{},user.email),m,
   conflict?[btn('ใช้ข้อมูลบนคลาวด์',()=>{const r=conflict;conflict=null;apply(r)}),btn('ใช้ข้อมูลเครื่องนี้',async()=>{conflict=null;try{await push();say('ซิงก์แล้ว')}catch(e){say(e.message)}render()})]:btn('ซิงก์ตอนนี้',sync,'main'),
@@ -43,19 +43,19 @@ function alerts(){
  return out}
 async function notify(){const a=alerts();if(!a.length||!('Notification'in window)||Notification.permission!=='granted'||get('notified')===iso())return;const r=await navigator.serviceWorker?.ready;r?.showNotification('สมุดเงิน',{body:a.join('\n'),icon:'icon.svg'});put('notified',iso())}
 function reminders(){
- return card(h('h2',{},'แจ้งเตือน'),h('small',{},'เตือนเมื่อเปิดแอป ใส่วันครบกำหนดของแต่ละรายการผ่อน'),
+ return card(h('h2',{},'🔔 แจ้งเตือน'),h('small',{},'ใส่วันที่ต้องจ่ายค่างวด'),
   S.loans.map(l=>{const i=h('input',{type:'number',min:1,max:31,value:l.due||'',placeholder:'วันที่',ariaLabel:'วันครบกำหนด '+l.name,style:'width:90px'});i.onchange=()=>{l.due=Math.min(31,Math.max(0,Math.floor(+i.value)))||0;save()};return row(l.name,i)}),
   btn('เปิดการแจ้งเตือน',async()=>{if(!('Notification'in window))return;await Notification.requestPermission();notify()},'main'))}
 
 function slip(){
- const file=h('input',{type:'file',accept:'image/*',ariaLabel:'รูปสลิป'}),st=h('small',{},'อ่านในเครื่อง ครั้งแรกต้องต่อเน็ตเพื่อโหลดตัวอ่าน ตรวจยอดก่อนบันทึกทุกครั้ง');
+ const file=h('input',{type:'file',accept:'image/*',ariaLabel:'รูปสลิป'}),st=h('small',{},'ตรวจยอดก่อนบันทึก');
  const amt=field('a','ยอดเงิน','number'),cat=select('c',C.out.map(c=>[c,c]));
  file.onchange=async()=>{if(!file.files[0])return;st.textContent='กำลังอ่านสลิป';try{
   const{data:{text}}=await Tesseract.recognize(file.files[0],'tha+eng');
   const num='([\\d,]+\\.\\d{2})',m=text.match(new RegExp('(?:จ\\s*ํ?\\s*า?\\s*น\\s*ว\\s*น|Amount)[^\\d]{0,20}'+num,'i'));
   const all=(text.match(/[\d,]+\.\d{2}/g)||[]).map(x=>+x.replace(/,/g,'')).filter(x=>x>0);
   const v=m?+m[1].replace(/,/g,''):Math.max(0,...all);amt.value=v||'';st.textContent=v?'ตรวจยอดแล้วกดเพิ่มรายจ่าย':'อ่านยอดไม่ได้ กรอกเอง'}catch(e){st.textContent='อ่านไม่สำเร็จ กรอกเอง'}};
- return card(h('h2',{},'ลงรายการจากสลิป'),file,st,amt,cat,btn('เพิ่มรายจ่าย',()=>{if(!(+amt.value>0))return;S.tx.unshift({type:'out',amt:+amt.value,cat:cat.value,d:iso()});save()},'main'))}
+ return card(h('h2',{},'🧾 ลงรายการจากสลิป'),h('label',{className:'pick'},'📷 เลือกรูปสลิป',file),st,amt,cat,btn('เพิ่มรายจ่าย',()=>{if(!(+amt.value>0))return;S.tx.unshift({type:'out',amt:+amt.value,cat:cat.value,d:iso()});save()},'main'))}
 
 function ai(){
  const out=h('p',{style:'white-space:pre-wrap'},''),b=btn('สรุปเดือนนี้',async()=>{
@@ -68,7 +68,7 @@ function ai(){
 function fx(){
  const out=h('div',{});
  const load=async()=>{out.textContent='กำลังโหลด';const rows=[];let date='';try{for(const c of['USD','EUR','JPY','CNY']){const r=await(await fetch('https://api.frankfurter.dev/v1/latest?base='+c+'&symbols=THB')).json();date=r.date;rows.push(row(c==='JPY'?'100 JPY':'1 '+c,money(r.rates.THB*(c==='JPY'?100:1))))}out.replaceChildren(...rows,h('small',{},'อัตราอ้างอิง ณ '+date))}catch(e){out.textContent='โหลดไม่สำเร็จ'}};
- return card(h('h2',{},'อัตราแลกเปลี่ยน'),btn('ดูอัตราล่าสุด',load),out)}
+ return card(h('h2',{},'💱 อัตราแลกเปลี่ยน'),btn('ดูอัตราล่าสุด',load),out)}
 
 function stockPrices(){
  const url=h('input',{type:'url',value:(get('stockUrl')||cfg.stockUrl)||'',placeholder:'ลิงก์ /exec?token=รหัสลับ',ariaLabel:'ลิงก์สคริปต์ Google Sheets',style:'width:100%'}),st=h('small',{},'');
@@ -92,7 +92,7 @@ function priceChart(s){
  return card(h('h2',{},s.sym+' ย้อนหลัง 1 ปี'),g,row('สูง/ต่ำ 52 สัปดาห์',s.h52+' / '+s.l52),row('ปันผลรวม 1 ปี',s.v?money(s.v):'ไม่มีข้อมูล'),s.asof?h('small',{},'งบการเงินรอบ '+s.asof):'')}
 PAGES['วิเคราะห์หุ้น']=()=>[stockPrices(),...stockPage(),...S.stocks.filter(s=>s.closes?.length>1).map(priceChart)];
 
-PAGES['ออนไลน์']=()=>[account(),reminders(),slip(),ai(),fx()];
+PAGES['ออนไลน์']=()=>(sb?[account(),reminders(),slip(),ai(),fx()]:[reminders(),slip(),fx(),account()]).map(c=>(c.classList.add('tool'),c));
 const home=PAGES['ภาพรวม'];
 PAGES['ภาพรวม']=()=>{const a=alerts();return[...(a.length?[card(h('h2',{},'ต้องดูแล'),a.map(x=>h('div',{},x)))]:[]),...home()]};
 render();notify();

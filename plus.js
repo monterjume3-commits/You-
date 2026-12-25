@@ -53,10 +53,10 @@ PAGES['ความมั่งคั่ง']=()=>{
  i.onchange=()=>{S.worth=i.value===''?{}:{cash:+i.value,base:ledger()};save()};
  const missing=S.stocks.filter(s=>!s.q).map(s=>s.sym);
  return[sumCard(row('ความมั่งคั่งสุทธิ',money(cash+stocks+gold+usd-debt))),
-  card(row('เงินสดและเงินฝาก',money(cash)),row('หุ้น',money(stocks)),row('ทอง (ราคารับซื้อ '+m.gd+')',money(gold)),row('ดอลลาร์ ('+m.ud+')',money(usd)),row('หักค่างวดที่เหลือ (รวมดอกเบี้ย)','−'+money(debt)),
+  card(row('เงินสดและเงินฝาก',money(cash)),row('หุ้น',money(stocks)),row('ทอง',money(gold)),row('ดอลลาร์',money(usd)),row('หนี้คงเหลือ','−'+money(debt)),h('small',{},'ราคาทอง ณ '+m.gd),
    saved?h('small',{},'เงินออมตามเป้าหมาย '+money(saved)+' ถือว่ารวมอยู่ในเงินสดและเงินฝากแล้ว'):'',
-   missing.length?h('small',{},' ยังไม่ได้ใส่จำนวนหุ้น: '+missing.join(', ')):''),
-  h('div',{className:'card cashcard'},h('h2',{},'เงินสดและเงินฝากจริงตอนนี้'),h('label',{className:'cashbox'},h('span',{},'฿'),i),h('small',{},'ใส่ยอดจริงครั้งเดียว หลังจากนั้นรายรับรายจ่ายจะบวกลบให้เอง'),set?btn('ใช้ยอดคงเหลือในแอป '+money(ledger()),()=>{S.worth={};save()}):'')]};
+   missing.length?h('small',{},'ยังไม่ใส่จำนวนหุ้น '+missing.length+' ตัว'):''),
+  h('div',{className:'card cashcard'},h('h2',{},'เงินสดและเงินฝากจริงตอนนี้'),h('label',{className:'cashbox'},h('span',{},'฿'),i),h('small',{},'กรอกครั้งเดียว แอปบวกลบให้เอง'),set?btn('ใช้ยอดคงเหลือในแอป '+money(ledger()),()=>{S.worth={};save()}):'')]};
 
 const cfg=window.CONFIG||{};
 if(!(cfg.url&&cfg.key&&window.supabase))runRecurring();
