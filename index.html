@@ -50,6 +50,10 @@ small{color:var(--mute);display:block}
 .dot{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px}
 /* fix-overflow */.subs{flex-wrap:wrap}#page{grid-template-columns:minmax(0,1fr)}.card>input,.card>select{max-width:100%}
 /* pretty-v1 */.row:has(+.months) button{width:44px;height:44px;padding:0;flex:none}.row:has(+.months)>div:first-child{flex:none}.row:has(+.months)>div:last-child{flex:1}.row:has(+.months)>div:last-child>div{display:flex;align-items:center;justify-content:space-between;font-weight:600;font-size:17px}.row:has(+.months)>div:last-child>div::before{content:""}.card>.months{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin-top:8px}.card>.months button{padding:8px 0;font-size:13px}.subs:has(:nth-child(5)){display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}.subs:has(:nth-child(5)) button{grid-column:span 2;padding:8px 2px}.subs:has(:nth-child(5)) button:nth-child(n+4){grid-column:span 3}
+.cashbox{display:flex;align-items:center;gap:8px;margin:10px 0;padding:4px 18px;border:2px solid var(--top);border-radius:18px}
+.cashbox input{flex:1;width:100%;border:0;background:transparent;font-size:1.6rem;font-weight:600;text-align:right;padding:8px 0}
+.cashbox input:focus{outline:0}.cashbox:focus-within{box-shadow:0 0 0 3px var(--line)}
+.cashcard .main,.cashcard button{width:100%;margin-top:8px}
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
@@ -245,7 +249,9 @@ btn('กู้คืน',()=>{try{const x=JSON.parse(box.value);
 if(![x.tx,x.loans,x.goals,x.stocks].every(Array.isArray)||!x.budget||!x.tx.every(t=>C[t.type]&&typeof t.amt==='number'&&typeof t.d==='string')||!x.loans.every(l=>l.n>0&&l.n<=480))throw 0;
 if(!sure){sure=true;msg.textContent='ข้อมูลปัจจุบันจะถูกแทนที่ กดกู้คืนอีกครั้งเพื่อยืนยัน';return}
 for(const k in S)S[k]=x[k]??[];editing=null;pick='';save()}catch(e){msg.textContent='ข้อมูลสำรองไม่ถูกต้อง'}}),msg)}
+const ledger=()=>Math.round(S.tx.reduce((a,t)=>a+(t.type==='in'?t.amt:-t.amt),0)*100)/100;
 function render(){
+if(typeof S.worth.cash==='number'&&typeof S.worth.base!=='number'){S.worth.base=ledger();try{localStorage.setItem('worth',JSON.stringify(S.worth))}catch(e){}}
 const names=Object.keys(PAGES),GROUPS={'💰\nเงิน':['ภาพรวม','รายการทั้งหมด','รายการประจำ','สรุปรายงาน','งบประมาณ'].filter(n=>PAGES[n]),'🎯\nหนี้/ออม':['ผ่อนชำระ','เป้าหมาย'],'📈\nลงทุน':['ความมั่งคั่ง','วิเคราะห์หุ้น','ทองและดอลลาร์'].filter(n=>PAGES[n]),'🧰\nเครื่องมือ':['หนี้ ต้นทุน ภาษี','ความรู้การเงิน',...(PAGES['ออนไลน์']?['ออนไลน์']:[]),'ตั้งค่า']};
 const subs=Object.values(GROUPS).find(l=>l.includes(names[tab]))||[];
 const LABEL={'หนี้ ต้นทุน ภาษี':'คำนวณ','ความรู้การเงิน':'ความรู้','ตั้งค่า':'⚙️ ตั้งค่า'};

@@ -43,21 +43,20 @@ PAGES['รายการประจำ']=()=>{
 
 PAGES['ความมั่งคั่ง']=()=>{
  const m=load('market',{gb:58300,usd:34.06,gd:'2026-12-25',ud:'2026-12-24'});
- const ledger=sum(S.tx.filter(t=>t.type==='in'))-sum(S.tx.filter(t=>t.type==='out'));
- const set=typeof S.worth.cash==='number',cash=set?S.worth.cash:ledger;
+ const set=typeof S.worth.cash==='number',cash=set?Math.round((S.worth.cash+ledger()-S.worth.base)*100)/100:ledger();
  const stocks=S.stocks.reduce((a,s)=>a+(s.q||0)*(s.p||0),0);
  const asset=k=>S.assets.filter(l=>l.kind===k).reduce((a,l)=>a+l.qty*(k==='gold'?m.gb:m.usd),0);
  const gold=asset('gold'),usd=asset('usd');
  const debt=S.loans.reduce((a,l)=>a+l.per*Math.max(0,l.n-l.paid),0);
  const saved=S.goals.reduce((a,g)=>a+(g.saved||0),0);
- const i=h('input',{type:'number',step:'0.01',value:set?cash:'',placeholder:'ว่างไว้เพื่อใช้ยอดคงเหลือในแอป',ariaLabel:'เงินสดและเงินฝาก'});
- i.onchange=()=>{S.worth=i.value===''?{}:{cash:+i.value};save()};
+ const i=h('input',{type:'number',step:'0.01',value:cash,inputMode:'decimal',ariaLabel:'เงินสดและเงินฝาก'});
+ i.onchange=()=>{S.worth=i.value===''?{}:{cash:+i.value,base:ledger()};save()};
  const missing=S.stocks.filter(s=>!s.q).map(s=>s.sym);
  return[sumCard(row('ความมั่งคั่งสุทธิ',money(cash+stocks+gold+usd-debt))),
   card(row('เงินสดและเงินฝาก',money(cash)),row('หุ้น',money(stocks)),row('ทอง (ราคารับซื้อ '+m.gd+')',money(gold)),row('ดอลลาร์ ('+m.ud+')',money(usd)),row('หักค่างวดที่เหลือ (รวมดอกเบี้ย)','−'+money(debt)),
    saved?h('small',{},'เงินออมตามเป้าหมาย '+money(saved)+' ถือว่ารวมอยู่ในเงินสดและเงินฝากแล้ว'):'',
    missing.length?h('small',{},' ยังไม่ได้ใส่จำนวนหุ้น: '+missing.join(', ')):''),
-  card(h('h2',{},'เงินสดและเงินฝากจริงตอนนี้'),i,h('small',{},'รวมเงินออมทุกบัญชี ไม่รวมหุ้น ทอง และดอลลาร์'))]};
+  h('div',{className:'card cashcard'},h('h2',{},'เงินสดและเงินฝากจริงตอนนี้'),h('label',{className:'cashbox'},h('span',{},'฿'),i),h('small',{},'ใส่ยอดจริงครั้งเดียว หลังจากนั้นรายรับรายจ่ายจะบวกลบให้เอง'),set?btn('ใช้ยอดคงเหลือในแอป '+money(ledger()),()=>{S.worth={};save()}):'')]};
 
 const cfg=window.CONFIG||{};
 if(!(cfg.url&&cfg.key&&window.supabase))runRecurring();
