@@ -125,11 +125,12 @@ const n=(k)=>result.textContent.split(k).length-1,ok=n('✅');result.prepend(h('
 f.onsubmit=ev=>{ev.preventDefault();const x={};for(const[k,v]of new FormData(f))x[k]=k==='sym'?v.trim().toUpperCase():v===''?null:+v;const i=S.stocks.findIndex(s=>s.sym===x.sym),old=S.stocks[i],d=iso();x.hist=[...(old?old.hist||[{d:'ก่อนหน้า',p:old.p}]:[]).filter(r=>r.d!==d),{d,p:x.p}].slice(-60);if(i<0)S.stocks.push(x);else S.stocks[i]=x;pick=x.sym;save()};
 const cur=S.stocks.find(s=>s.sym===pick);
 if(cur){for(const k in cur)if(f.elements[k])f.elements[k].value=cur[k]??'';analyze(cur)}
+let filled=!!cur;
+f.elements.sym.onchange=()=>{const n=f.elements.sym.value.trim().toUpperCase();if(S.stocks.some(s=>s.sym===n)){pick=n;render()}else if(filled){filled=false;F.forEach(([k])=>f.elements[k].value='');result.replaceChildren(h('small',{},'หุ้นใหม่ กรอกตัวเลขแล้วกดคำนวณ'))}};
 let shown=S.stocks;
 if(!marked&&!allStocks&&shown.length>3){shown=shown.slice(-3);if(cur&&!shown.includes(cur))shown=[cur,...shown.slice(1)]}
 const chips=h('div',{className:'months',style:'flex-wrap:wrap;margin-top:8px'},
-shown.map(s=>marked?btn((marked.has(s.sym)?'✓ ':'')+s.sym,()=>{marked.has(s.sym)?marked.delete(s.sym):marked.add(s.sym);render()},marked.has(s.sym)?'on':''):btn(s.sym,()=>{pick=s.sym;render()},s.sym===pick?'on':'')),
-marked?'':btn('+ หุ้นใหม่',()=>{pick='';render()},cur?'':'on'));
+shown.map(s=>marked?btn((marked.has(s.sym)?'✓ ':'')+s.sym,()=>{marked.has(s.sym)?marked.delete(s.sym):marked.add(s.sym);render()},marked.has(s.sym)?'on':''):btn(s.sym,()=>{pick=s.sym;render()},s.sym===pick?'on':'')));
 const more=!marked&&S.stocks.length>3?btn(allStocks?'ซ่อน ▴':'ดูทั้งหมด ('+S.stocks.length+') ▾',()=>{allStocks=!allStocks;render()}):h('span',{});
 let tools='';
 if(marked){
