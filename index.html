@@ -59,7 +59,7 @@ const iso=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).t
 const S={tx:load('tx',[]),budget:load('budget',{}),loans:load('loans',[]),goals:load('goals',[]),stocks:load('stocks',[])};
 const OLD={'อาหาร':0,'เดินทาง':1,'ที่พักและบิล':2,'ช้อปปิ้ง':4};
 S.tx.forEach(t=>{t.d=t.d||iso();const list=C[t.type];if(!list.includes(t.cat))t.cat=(t.type==='out'?list[OLD[t.cat]]:list.find(c=>c.endsWith(t.cat)))||list.at(-1)});
-let editing=null,editLoan=null,editGoal=null,pick='',tab=0,year=+iso().slice(0,4),month=+iso().slice(5,7);
+let editing=null,editLoan=null,editGoal=null,allStocks=false,marked=null,pick='',tab=0,year=+iso().slice(0,4),month=+iso().slice(5,7);
 const money=n=>n.toLocaleString('th-TH',{maximumFractionDigits:2})+' บาท';
 const sum=a=>a.reduce((s,t)=>s+Math.round(t.amt*100),0)/100;
 function h(tag,attrs,...kids){const e=document.createElement(tag);Object.assign(e,attrs);e.append(...kids.flat());return e}
@@ -123,10 +123,21 @@ line('ราคา Graham','√(22.5 × EPS × BVPS)',e>0&&b>0?Math.sqrt(22.5*e*
 h('small',{},'เกณฑ์เป็นเพียงหลักคร่าวๆ แต่ละอุตสาหกรรมต่างกัน ไม่ใช่คำแนะนำซื้อขาย'));
 const n=(k)=>result.textContent.split(k).length-1,ok=n('✅');result.prepend(h('h2',{},x.sym+': ผ่าน '+ok+' จาก '+(ok+n('⚠'))+' เกณฑ์ที่คำนวณได้'))};
 f.onsubmit=ev=>{ev.preventDefault();const x={};for(const[k,v]of new FormData(f))x[k]=k==='sym'?v.trim().toUpperCase():v===''?null:+v;const i=S.stocks.findIndex(s=>s.sym===x.sym),old=S.stocks[i],d=iso();x.hist=[...(old?old.hist||[{d:'ก่อนหน้า',p:old.p}]:[]).filter(r=>r.d!==d),{d,p:x.p}].slice(-60);if(i<0)S.stocks.push(x);else S.stocks[i]=x;pick=x.sym;save()};
-const at=S.stocks.findIndex(s=>s.sym===pick),cur=S.stocks[at];
+const cur=S.stocks.find(s=>s.sym===pick);
 if(cur){for(const k in cur)if(f.elements[k])f.elements[k].value=cur[k]??'';analyze(cur)}
-const chips=h('div',{className:'months',style:'flex-wrap:wrap;margin-top:8px'},S.stocks.map(s=>btn(s.sym,()=>{pick=s.sym;render()},s.sym===pick?'on':'')),btn('+ หุ้นใหม่',()=>{pick='';render()},cur?'':'on'));
-return[card(h('h2',{},'⭐ หุ้นที่บันทึกไว้'),S.stocks.length?'':h('small',{},'ยังไม่มี กรอกข้อมูลด้านล่างแล้วกดคำนวณเพื่อบันทึก'),chips,cur?row('ราคา '+money(cur.p),del(S.stocks,at)):''),...(cur?[track(cur)]:[]),f,result,...(S.stocks.length?[compare()]:[])]},
+let shown=S.stocks;
+if(!marked&&!allStocks&&shown.length>3){shown=shown.slice(-3);if(cur&&!shown.includes(cur))shown=[cur,...shown.slice(1)]}
+const chips=h('div',{className:'months',style:'flex-wrap:wrap;margin-top:8px'},
+shown.map(s=>marked?btn((marked.has(s.sym)?'✓ ':'')+s.sym,()=>{marked.has(s.sym)?marked.delete(s.sym):marked.add(s.sym);render()},marked.has(s.sym)?'on':''):btn(s.sym,()=>{pick=s.sym;render()},s.sym===pick?'on':'')),
+marked?'':btn('+ หุ้นใหม่',()=>{pick='';render()},cur?'':'on'));
+const more=!marked&&S.stocks.length>3?btn(allStocks?'ซ่อน ▴':'ดูทั้งหมด ('+S.stocks.length+') ▾',()=>{allStocks=!allStocks;render()}):h('span',{});
+let tools='';
+if(marked){
+const drop=btn('ลบที่เลือก ('+marked.size+')',()=>{if(!drop.dataset.sure){drop.dataset.sure=1;drop.textContent='ยืนยันลบ ('+marked.size+')';return}S.stocks=S.stocks.filter(s=>!marked.has(s.sym));if(marked.has(pick))pick='';marked=null;save()},'main');
+drop.disabled=!marked.size;
+tools=row(btn('ยกเลิก',()=>{marked=null;render()}),drop)}
+else if(S.stocks.length)tools=row(more,btn('แก้ไข',()=>{marked=new Set();render()}));
+return[card(h('h2',{},'⭐ หุ้นที่บันทึกไว้'),S.stocks.length?'':h('small',{},'ยังไม่มี กรอกข้อมูลด้านล่างแล้วกดคำนวณเพื่อบันทึก'),marked?h('small',{},'แตะชื่อหุ้นที่ต้องการลบ'):'',chips,cur&&!marked?h('div',{},'ราคา '+money(cur.p)):'',tools),...(cur?[track(cur)]:[]),f,result,...(S.stocks.length?[compare()]:[])]},
 'ความรู้การเงิน':()=>[
 ['💰 แบ่งเงินแบบ 50/30/20','รายได้หลังหักภาษี: 50% สิ่งจำเป็น, 30% สิ่งที่อยากได้, 20% ออมหรือจ่ายหนี้เพิ่ม ปรับสัดส่วนตามชีวิตจริงได้'],
 ['🛟 เงินสำรองฉุกเฉิน','เก็บไว้ราว 3–6 เท่าของรายจ่ายต่อเดือน ในที่ที่ถอนได้เร็ว ถ้ารายได้ไม่แน่นอนควรเก็บมากกว่านั้น'],
@@ -227,7 +238,7 @@ function render(){
 const names=Object.keys(PAGES),GROUPS={'💰\nเงิน':['ภาพรวม','สรุปรายงาน','งบประมาณ'],'🎯\nหนี้/ออม':['ผ่อนชำระ','เป้าหมาย'],'📈\nหุ้น':['วิเคราะห์หุ้น'],'🧰\nเครื่องมือ':['หนี้ ต้นทุน ภาษี','ความรู้การเงิน',...(PAGES['ออนไลน์']?['ออนไลน์']:[]),'ตั้งค่า']};
 const subs=Object.values(GROUPS).find(l=>l.includes(names[tab]))||[];
 const LABEL={'หนี้ ต้นทุน ภาษี':'คำนวณ','ความรู้การเงิน':'ความรู้','ตั้งค่า':'⚙️ ตั้งค่า'};
-const go=n=>()=>{tab=names.indexOf(n);render()};
+const go=n=>()=>{marked=null;tab=names.indexOf(n);render()};
 document.getElementById('nav').replaceChildren(...Object.entries(GROUPS).map(([g,l])=>btn(g,go(l[0]),l===subs?'on':'')));
 document.getElementById('page').replaceChildren(...(subs.length>1?[h('div',{className:'subs'},subs.map(n=>btn(LABEL[n]||n,go(n),names[tab]===n?'on':'')))]:[]),...PAGES[names[tab]]());
 }
