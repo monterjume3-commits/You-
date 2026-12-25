@@ -59,7 +59,7 @@ const C={out:['🍜 อาหาร','🚕 เดินทาง','🏠 บ้�
 const COL=['#a99be0','#ff805c','#9cc9a0','#f2d45c','#e3bbdc','#72c4d9','#b8b2bd'];
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
 const iso=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
-const S={tx:load('tx',[]),budget:load('budget',{}),loans:load('loans',[]),goals:load('goals',[]),stocks:load('stocks',[])};
+const S={tx:load('tx',[]),budget:load('budget',{}),loans:load('loans',[]),goals:load('goals',[]),stocks:load('stocks',[]),assets:load('assets',[])};
 const OLD={'อาหาร':0,'เดินทาง':1,'ที่พักและบิล':2,'ช้อปปิ้ง':4};
 S.tx.forEach(t=>{t.d=t.d||iso();const list=C[t.type];if(!list.includes(t.cat))t.cat=(t.type==='out'?list[OLD[t.cat]]:list.find(c=>c.endsWith(t.cat)))||list.at(-1)});
 let editing=null,editLoan=null,editGoal=null,allStocks=false,marked=null,pick='',tab=0,year=+iso().slice(0,4),month=+iso().slice(5,7);
@@ -242,9 +242,9 @@ btn('สำรองข้อมูล',async()=>{box.value=JSON.stringify(S);bo
 btn('กู้คืน',()=>{try{const x=JSON.parse(box.value);
 if(![x.tx,x.loans,x.goals,x.stocks].every(Array.isArray)||!x.budget||!x.tx.every(t=>C[t.type]&&typeof t.amt==='number'&&typeof t.d==='string')||!x.loans.every(l=>l.n>0&&l.n<=480))throw 0;
 if(!sure){sure=true;msg.textContent='ข้อมูลปัจจุบันจะถูกแทนที่ กดกู้คืนอีกครั้งเพื่อยืนยัน';return}
-for(const k in S)S[k]=x[k];editing=null;pick='';save()}catch(e){msg.textContent='ข้อมูลสำรองไม่ถูกต้อง'}}),msg)}
+for(const k in S)S[k]=x[k]??[];editing=null;pick='';save()}catch(e){msg.textContent='ข้อมูลสำรองไม่ถูกต้อง'}}),msg)}
 function render(){
-const names=Object.keys(PAGES),GROUPS={'💰\nเงิน':['ภาพรวม','สรุปรายงาน','งบประมาณ'],'🎯\nหนี้/ออม':['ผ่อนชำระ','เป้าหมาย'],'📈\nหุ้น':['วิเคราะห์หุ้น'],'🧰\nเครื่องมือ':['หนี้ ต้นทุน ภาษี','ความรู้การเงิน',...(PAGES['ออนไลน์']?['ออนไลน์']:[]),'ตั้งค่า']};
+const names=Object.keys(PAGES),GROUPS={'💰\nเงิน':['ภาพรวม','สรุปรายงาน','งบประมาณ'],'🎯\nหนี้/ออม':['ผ่อนชำระ','เป้าหมาย'],'📈\nลงทุน':['วิเคราะห์หุ้น','ทองและดอลลาร์'],'🧰\nเครื่องมือ':['หนี้ ต้นทุน ภาษี','ความรู้การเงิน',...(PAGES['ออนไลน์']?['ออนไลน์']:[]),'ตั้งค่า']};
 const subs=Object.values(GROUPS).find(l=>l.includes(names[tab]))||[];
 const LABEL={'หนี้ ต้นทุน ภาษี':'คำนวณ','ความรู้การเงิน':'ความรู้','ตั้งค่า':'⚙️ ตั้งค่า'};
 const go=n=>()=>{marked=null;tab=names.indexOf(n);render()};
@@ -262,5 +262,6 @@ render();
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <script src="config.js"></script>
 <script src="online.js"></script>
+<script src="gold.js"></script>
 </body>
 </html>
