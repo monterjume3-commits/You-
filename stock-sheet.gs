@@ -6,7 +6,7 @@ const TOKEN = 'รหัสจะถูกใส่อัตโนมัติ';
 
 function getFinance(s) {
   const now = Math.floor(Date.now() / 1000);
-  const types = 'annualBasicEPS,annualStockholdersEquity,annualTotalLiabilitiesNetMinorityInterest,annualOrdinarySharesNumber';
+  const types = 'annualBasicEPS,annualDilutedEPS,annualNetIncomeCommonStockholders,annualStockholdersEquity,annualTotalLiabilitiesNetMinorityInterest,annualOrdinarySharesNumber';
   const r = UrlFetchApp.fetch('https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/' + encodeURIComponent(s) + '.BK?type=' + types + '&period1=' + (now - 4 * 365 * 86400) + '&period2=' + now, { muteHttpExceptions: true });
   if (r.getResponseCode() !== 200) { Logger.log(s + ' งบ: HTTP ' + r.getResponseCode()); return {}; }
   const series = {};
@@ -20,10 +20,20 @@ function getFinance(s) {
   const eq = last('annualStockholdersEquity'), sh = val(last('annualOrdinarySharesNumber')), debt = val(last('annualTotalLiabilitiesNetMinorityInterest'));
   if (!eq || (eq.currencyCode && eq.currencyCode !== 'THB')) return {};
   const out = { asof: eq.asOfDate };
-  const e = last('annualBasicEPS'), e0 = val(last('annualBasicEPS', 1));
-  if (e && (!e.currencyCode || e.currencyCode === 'THB')) {
-    out.e = round(val(e));
-    if (e0 > 0) out.g = round((val(e) - e0) / e0 * 100);
+  // EPS รายปี: ใช้ Basic ก่อน ถ้าไม่มีใช้ Diluted ถ้ายังไม่มีคำนวณจากกำไรสุทธิ / จำนวนหุ้น
+  const thb = v => !v.currencyCode || v.currencyCode === 'THB';
+  const eps = {};
+  const shares = {};
+  (series.annualOrdinarySharesNumber || []).forEach(v => shares[v.asOfDate] = val(v));
+  (series.annualNetIncomeCommonStockholders || []).filter(thb).forEach(v => {
+    if (shares[v.asOfDate] > 0) eps[v.asOfDate] = val(v) / shares[v.asOfDate];
+  });
+  ['annualDilutedEPS', 'annualBasicEPS'].forEach(k => (series[k] || []).filter(thb).forEach(v => eps[v.asOfDate] = val(v)));
+  const dates = Object.keys(eps).sort();
+  if (dates.length) {
+    const now1 = eps[dates[dates.length - 1]], prev = eps[dates[dates.length - 2]];
+    out.e = round(now1);
+    if (prev > 0) out.g = round((now1 - prev) / prev * 100);
   }
   if (sh > 0) out.b = round(val(eq) / sh);
   if (debt !== null && val(eq) > 0) out.de = round(debt / val(eq));
@@ -35,7 +45,7 @@ function getData(symbols) {
   const since = Date.now() / 1000 - 365 * 86400;
   const cache = CacheService.getScriptCache();
   symbols.forEach(s => {
-    const hit = cache.get(s);
+    const hit = cache.get('v2:' + s);
     if (hit) { const c = JSON.parse(hit); prices[s] = c.price; info[s] = c.info; return; }
     const r = UrlFetchApp.fetch('https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(s) + '.BK?range=1y&interval=1wk&events=div', { muteHttpExceptions: true });
     if (r.getResponseCode() !== 200) { Logger.log(s + ': HTTP ' + r.getResponseCode()); return; }
@@ -45,7 +55,7 @@ function getData(symbols) {
     const div = Object.values((d.events || {}).dividends || {}).filter(x => x.date >= since).reduce((a, x) => a + x.amount, 0);
     info[s] = { div: Math.round(div * 10000) / 10000, high: m.fiftyTwoWeekHigh, low: m.fiftyTwoWeekLow, closes: d.indicators.quote[0].close.filter(v => v > 0) };
     try { Object.assign(info[s], getFinance(s)); } catch (err) { Logger.log(s + ' งบ: ' + err); }
-    cache.put(s, JSON.stringify({ price: prices[s], info: info[s] }), 900);
+    cache.put('v2:' + s, JSON.stringify({ price: prices[s], info: info[s] }), 900);
   });
   return { prices, info };
 }
