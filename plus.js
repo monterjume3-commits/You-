@@ -1,16 +1,5 @@
-// รายการทั้งหมด · รายการประจำ · CSV · ความมั่งคั่งสุทธิ
+// รายการทั้งหมด · CSV · ความมั่งคั่งสุทธิ
 (()=>{
-const nextYm=ym=>{let[y,m]=ym.split('-').map(Number);m++;if(m>12){m=1;y++}return y+'-'+String(m).padStart(2,'0')};
-const dueDate=(ym,day)=>{const[y,m]=ym.split('-').map(Number);return ym+'-'+String(Math.min(day,new Date(y,m,0).getDate())).padStart(2,'0')};
-// สร้างรายการที่ถึงกำหนด รวมเดือนที่ข้ามไป
-window.runRecurring=()=>{let changed=false;const today=iso();
- for(const r of S.recur){let ym=r.next;
-  while(dueDate(ym,r.day)<=today){
-   if(!S.tx.some(t=>t.rec===r.id+':'+ym))S.tx.unshift({type:r.type,amt:r.amt,cat:r.cat,d:dueDate(ym,r.day),name:r.name,rec:r.id+':'+ym});
-   ym=nextYm(ym)}
-  if(ym!==r.next){r.next=ym;changed=true}}
- if(changed)save()};
-
 let q='',kind='',ym='',limit=50;
 PAGES['รายการทั้งหมด']=()=>{
  const out=h('div',{});
@@ -36,16 +25,6 @@ function csv(list){
  const a=h('a',{href:URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'})),download:'money-'+iso()+'.csv'});
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 
-PAGES['รายการประจำ']=()=>{
- const type=select('type',[['out','รายจ่าย'],['in','รายรับ']]),cat=select('cat',[]);
- const fill=()=>cat.replaceChildren(...C[type.value].map(c=>h('option',{},c)));type.onchange=fill;fill();
- const day=h('input',{name:'day',type:'number',min:1,max:31,required:true,placeholder:'ทุกวันที่ (1–31)',ariaLabel:'ทุกวันที่'});
- const start=h('input',{name:'start',type:'month',required:true,value:iso().slice(0,7),ariaLabel:'เริ่มเดือน'});
- const f=form('เพิ่มรายการประจำ',[field('name','ชื่อ เช่น ค่าเช่า'),type,field('amt','จำนวนเงิน','number'),cat,day,h('label',{},h('small',{},'เริ่มเดือน'),start)],v=>{
-  S.recur.push({id:Date.now().toString(36),name:v.name,type:v.type,amt:+v.amt,cat:v.cat,day:+v.day,next:v.start});setTimeout(runRecurring)});
- return[...S.recur.map((r,i)=>card(row(h('h2',{},r.name),acts(del(S.recur,i))),row((r.type==='in'?'+':'−')+money(r.amt),'ทุกวันที่ '+r.day),h('small',{},r.cat+' ครั้งถัดไป '+dueDate(r.next,r.day)))),f,
-  h('small',{},'รายการจะถูกลงให้เมื่อเปิดแอปในหรือหลังวันกำหนด ลบรายการประจำแล้ว รายการที่ลงไปแล้วยังอยู่')]};
-
 PAGES['ความมั่งคั่ง']=()=>{
  const m=load('market',{gb:58300,usd:34.06,gd:'2026-12-25',ud:'2026-12-24'});
  const set=typeof S.worth.cash==='number',cash=set?Math.round((S.worth.cash+ledger()-S.worth.base)*100)/100:ledger();
@@ -64,7 +43,5 @@ PAGES['ความมั่งคั่ง']=()=>{
   h('div',{className:'card cashcard'},h('h2',{},'เงินสดและเงินฝากจริงตอนนี้'),h('label',{className:'cashbox'},h('span',{},'฿'),i),h('small',{},'กรอกครั้งเดียว แอปบวกลบให้เอง'),set?btn('ใช้ยอดคงเหลือในแอป '+money(ledger()),()=>{S.worth={};save()}):'')]};
 
 const cfg=window.CONFIG||{};
-if(!(cfg.url&&cfg.key&&window.supabase))runRecurring();
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!(cfg.url&&cfg.key))runRecurring()});
 render();
 })();

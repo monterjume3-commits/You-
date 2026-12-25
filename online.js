@@ -16,13 +16,12 @@ async function sync(){
   else if(same&&r.updated_at===meta.at){if(meta.dirty)await push()}
   else if((same&&!meta.dirty)||empty())apply(r);
   else{conflict=r;render()}
-  if(!conflict)window.runRecurring?.();
   say(conflict?'ข้อมูลสองที่ไม่ตรงกัน เลือกด้านล่าง':'ซิงก์แล้ว '+new Date().toLocaleTimeString('th-TH'))}
  catch(e){say('ซิงก์ไม่สำเร็จ: '+e.message)}
  busy=false;if(meta.dirty&&!conflict&&navigator.onLine)later()}
 function later(){clearTimeout(timer);timer=setTimeout(sync,2000)}
 window.cloudChanged=()=>{rev++;meta.dirty=true;put('sync',meta);if(user)later()};
-if(sb)sb.auth.onAuthStateChange((_,s)=>{const u=s?.user||null,changed=u?.id!==user?.id;user=u;if(!u)setTimeout(()=>window.runRecurring?.());if(changed){conflict=null;setTimeout(()=>{sync();render()})}});
+if(sb)sb.auth.onAuthStateChange((_,s)=>{const u=s?.user||null,changed=u?.id!==user?.id;user=u;if(changed){conflict=null;setTimeout(()=>{sync();render()})}});
 addEventListener('online',sync);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 
@@ -39,7 +38,6 @@ function account(){
 function alerts(){
  const d=iso(),ym=d.slice(0,7),day=+d.slice(8),last=new Date(+d.slice(0,4),+d.slice(5,7),0).getDate(),out=[];
  S.loans.forEach(l=>{if(!l.due||l.paid>=l.n||S.tx.some(t=>l.id&&t.loan===l.id&&t.d.startsWith(ym)))return;const left=Math.min(l.due,last)-day;if(left<=3)out.push(l.name+(left<0?' เลยกำหนด '+(-left)+' วัน':left?' ครบกำหนดใน '+left+' วัน':' ครบกำหนดวันนี้'))});
- for(const[c,max]of Object.entries(S.budget)){const u=sum(S.tx.filter(t=>t.type==='out'&&t.cat===c&&t.d.startsWith(ym)));if(u>=max*.8)out.push(c+' ใช้ไป '+Math.round(u/max*100)+'% ของงบ')}
  return out}
 async function notify(){const a=alerts();if(!a.length||!('Notification'in window)||Notification.permission!=='granted'||get('notified')===iso())return;const r=await navigator.serviceWorker?.ready;r?.showNotification('สมุดเงิน',{body:a.join('\n'),icon:'icon.svg'});put('notified',iso())}
 function reminders(){
@@ -61,9 +59,9 @@ function ai(){
  const out=h('p',{style:'white-space:pre-wrap'},''),b=btn('สรุปเดือนนี้',async()=>{
   if(!user){out.textContent='เข้าสู่ระบบก่อน';return}b.disabled=true;out.textContent='กำลังสรุป';
   const month={};S.tx.filter(t=>t.d.startsWith(iso().slice(0,7))).forEach(t=>{const k=(t.type==='in'?'รายรับ ':'รายจ่าย ')+t.cat;month[k]=(month[k]||0)+t.amt});
-  const{data,error}=await sb.functions.invoke('summary',{body:{month,budget:S.budget}});
+  const{data,error}=await sb.functions.invoke('summary',{body:{month,budget:{}}});
   out.textContent=error?'สรุปไม่สำเร็จ ตรวจการตั้งค่าฟังก์ชัน summary':data.text;b.disabled=false},'main');
- return card(h('h2',{},'AI สรุปการใช้เงิน'),h('small',{},'ส่งเฉพาะยอดรวมตามหมวดและงบ'),b,out)}
+ return card(h('h2',{},'AI สรุปการใช้เงิน'),h('small',{},'ส่งเฉพาะยอดรวมตามหมวด'),b,out)}
 
 function fx(){
  const out=h('div',{});

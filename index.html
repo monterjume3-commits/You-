@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>สมุดเงิน</title>
-<meta name="claude:search" content="แอปรายรับรายจ่ายภาษาไทยโทนเหลืองพาสเทล มีกราฟโดนัท งบประมาณ ตารางผ่อนชำระ และเป้าหมายการออม A Thai budget and expense tracker with installments and savings goals.">
+<meta name="claude:search" content="แอปรายรับรายจ่ายภาษาไทยโทนเหลืองพาสเทล มีกราฟโดนัท ตารางผ่อนชำระ และเป้าหมายการออม A Thai income and expense tracker with installments and savings goals.">
 <link href="https://fonts.googleapis.com/css2?family=Mali:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;--bg:#fffaf0;--card:#fff;--ink:#453c52;--mute:#776e82;--line:#eee3cc;--top:#ffd666;--on:#453c52;--ok:#9bd184;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -120,9 +120,6 @@ const parts=C[type].map((c,i)=>({c,col:COL[i],v:sum(rows.filter(t=>t.cat===c))})
 let at=0;const g=parts.map(p=>p.col+' '+at+'% '+(at+=p.v/all*100)+'%').join();
 return card(h('h2',{},title),h('div',{className:'donut',style:'background:'+(all?'conic-gradient('+g+')':'var(--line)')},h('span',{},money(all))),parts.map(p=>row([h('i',{className:'dot',style:'background:'+p.col}),p.c],Math.round(p.v/all*100)+'% · '+money(p.v))))};
 return[months(),totals(list),pie('in','รายรับตามหมวดหมู่'),pie('out','รายจ่ายตามหมวดหมู่')]},
-'งบประมาณ':()=>{
-const out=inMonth().filter(t=>t.type==='out');
-return[months(),...Object.entries(S.budget).map(([c,max])=>{const used=sum(out.filter(t=>t.cat===c));return card(h('h2',{},c),row('ใช้ไป '+money(used),'งบ '+money(max)),bar(used/max*100),used>max?h('small',{},'เกินงบแล้ว'):'',btn('ลบ',()=>{delete S.budget[c];save()}))}),form('ตั้งงบรายเดือน',[select('cat',C.out.map(c=>[c,c])),field('max','วงเงิน','number')],v=>{S.budget[v.cat]=+v.max})]},
 'ผ่อนชำระ':()=>{
 const ed=S.loans.includes(editLoan)?editLoan:null;
 const f=form(ed?'แก้ไขรายการผ่อน':'เพิ่มรายการผ่อน',[field('name','ชื่อ เช่น ผ่อนบ้าน'),field('per','ค่างวดต่อเดือน','number'),h('input',{name:'n',type:'number',min:1,max:480,required:true,placeholder:'จำนวนงวดทั้งหมด'}),h('input',{name:'paid',type:'number',min:0,max:480,placeholder:'จ่ายแล้วกี่งวด'}),select('cat',C.out.map(c=>[c,'หมวด: '+c])),ed?btn('ยกเลิก',()=>{editLoan=null;render()}):''],v=>{const x={cat:v.cat,name:v.name,per:+v.per,n:+v.n,paid:Math.min(+v.paid,+v.n)};if(ed){if(x.paid<ed.paid)S.tx=S.tx.filter(t=>!(ed.id&&t.loan===ed.id&&t.k>x.paid));Object.assign(ed,x)}else S.loans.push(x);editLoan=null});
@@ -276,7 +273,7 @@ for(const k in S)S[k]=x[k]??[];editing=null;pick='';save()}catch(e){msg.textCont
 const ledger=()=>Math.round(S.tx.reduce((a,t)=>a+(t.type==='in'?t.amt:-t.amt),0)*100)/100;
 function render(){
 if(typeof S.worth.cash==='number'&&typeof S.worth.base!=='number'){S.worth.base=ledger();try{localStorage.setItem('worth',JSON.stringify(S.worth))}catch(e){}}
-const names=Object.keys(PAGES),GROUPS={'💰\nเงิน':['ภาพรวม','รายการทั้งหมด','รายการประจำ','สรุปรายงาน','งบประมาณ'].filter(n=>PAGES[n]),'🎯\nหนี้/ออม':['ผ่อนชำระ','เป้าหมาย'],'📈\nลงทุน':['ความมั่งคั่ง','วิเคราะห์หุ้น','ทองและดอลลาร์'].filter(n=>PAGES[n]),'🧰\nเครื่องมือ':['หนี้ ต้นทุน ภาษี','ความรู้การเงิน',...(PAGES['ออนไลน์']?['ออนไลน์']:[]),'ตั้งค่า']};
+const names=Object.keys(PAGES),GROUPS={'💰\nเงิน':['ภาพรวม','รายการทั้งหมด','สรุปรายงาน'].filter(n=>PAGES[n]),'🎯\nหนี้/ออม':['ผ่อนชำระ','เป้าหมาย'],'📈\nลงทุน':['ความมั่งคั่ง','วิเคราะห์หุ้น','ทองและดอลลาร์'].filter(n=>PAGES[n]),'🧰\nเครื่องมือ':['หนี้ ต้นทุน ภาษี','ความรู้การเงิน',...(PAGES['ออนไลน์']?['ออนไลน์']:[]),'ตั้งค่า']};
 const subs=Object.values(GROUPS).find(l=>l.includes(names[tab]))||[];
 const LABEL={'หนี้ ต้นทุน ภาษี':'คำนวณ','ความรู้การเงิน':'ความรู้','ตั้งค่า':'⚙️ ตั้งค่า'};
 const go=n=>()=>{marked=null;tab=names.indexOf(n);render()};
