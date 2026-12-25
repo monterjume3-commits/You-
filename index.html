@@ -59,7 +59,7 @@ const C={out:['🍜 อาหาร','🚕 เดินทาง','🏠 บ้�
 const COL=['#a99be0','#ff805c','#9cc9a0','#f2d45c','#e3bbdc','#72c4d9','#b8b2bd'];
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
 const iso=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
-const S={tx:load('tx',[]),budget:load('budget',{}),loans:load('loans',[]),goals:load('goals',[]),stocks:load('stocks',[]),assets:load('assets',[])};
+const S={tx:load('tx',[]),budget:load('budget',{}),loans:load('loans',[]),goals:load('goals',[]),stocks:load('stocks',[]),assets:load('assets',[]),recur:load('recur',[]),worth:load('worth',{})};
 const OLD={'อาหาร':0,'เดินทาง':1,'ที่พักและบิล':2,'ช้อปปิ้ง':4};
 S.tx.forEach(t=>{t.d=t.d||iso();const list=C[t.type];if(!list.includes(t.cat))t.cat=(t.type==='out'?list[OLD[t.cat]]:list.find(c=>c.endsWith(t.cat)))||list.at(-1)});
 let editing=null,editLoan=null,editGoal=null,allStocks=false,marked=null,pick='',tab=0,year=+iso().slice(0,4),month=+iso().slice(5,7);
@@ -110,7 +110,7 @@ const f=form(ed?'แก้ไขเป้าหมาย':'เพิ่มเป
 if(ed)fillForm(f,ed);
 return[...S.goals.map((g,i)=>{const add=h('input',{type:'number',step:'0.01',placeholder:'ออมเพิ่ม',ariaLabel:'ออมเพิ่ม'});return card(row(h('h2',{},g.name),acts(editBtn(()=>{editGoal=g}),del(S.goals,i))),row('ออมแล้ว '+money(g.saved),'เป้า '+money(g.target)),bar(g.saved/g.target*100),row(add,btn('บันทึก',()=>{g.saved=Math.round((g.saved+Number(add.value))*100)/100;save()},'main')))}),f]},
 'วิเคราะห์หุ้น':()=>{
-const F=[['p','ราคาหุ้น (บาท)'],['e','กำไรต่อหุ้น EPS ย้อนหลัง 1 ปี'],['b','มูลค่าทางบัญชีต่อหุ้น BVPS'],['v','เงินปันผลต่อหุ้นต่อปี'],['g','กำไรโตต่อปี (%)'],['de','หนี้สินต่อทุน D/E (เท่า)'],['t','ราคาที่อยากซื้อ (ไว้ติดตาม)']];
+const F=[['p','ราคาหุ้น (บาท)'],['e','กำไรต่อหุ้น EPS ย้อนหลัง 1 ปี'],['b','มูลค่าทางบัญชีต่อหุ้น BVPS'],['v','เงินปันผลต่อหุ้นต่อปี'],['g','กำไรโตต่อปี (%)'],['de','หนี้สินต่อทุน D/E (เท่า)'],['q','จำนวนหุ้นที่ถือ'],['t','ราคาที่อยากซื้อ (ไว้ติดตาม)']];
 const result=h('div',{className:'card'},h('small',{},'กรอกตัวเลขแล้วกดคำนวณ ช่องที่ไม่มีข้อมูลเว้นว่างได้'));
 const f=h('form',{},h('h2',{},'วิเคราะห์หุ้น'),h('input',{name:'sym',required:true,maxLength:12,placeholder:'ชื่อหุ้น เช่น PTT',ariaLabel:'ชื่อหุ้น'}),F.map(([name,label])=>h('label',{},h('small',{},label),h('input',{name,type:'number',step:'any',required:name==='p',min:name==='p'?'0.01':'',style:'width:100%'}))),h('button',{className:'main'},'คำนวณ'));
 const analyze=x=>{const{p,e,b,v,g,de}=x,pe=e>0?p/e:null;
@@ -244,7 +244,7 @@ if(![x.tx,x.loans,x.goals,x.stocks].every(Array.isArray)||!x.budget||!x.tx.every
 if(!sure){sure=true;msg.textContent='ข้อมูลปัจจุบันจะถูกแทนที่ กดกู้คืนอีกครั้งเพื่อยืนยัน';return}
 for(const k in S)S[k]=x[k]??[];editing=null;pick='';save()}catch(e){msg.textContent='ข้อมูลสำรองไม่ถูกต้อง'}}),msg)}
 function render(){
-const names=Object.keys(PAGES),GROUPS={'💰\nเงิน':['ภาพรวม','สรุปรายงาน','งบประมาณ'],'🎯\nหนี้/ออม':['ผ่อนชำระ','เป้าหมาย'],'📈\nลงทุน':['วิเคราะห์หุ้น','ทองและดอลลาร์'],'🧰\nเครื่องมือ':['หนี้ ต้นทุน ภาษี','ความรู้การเงิน',...(PAGES['ออนไลน์']?['ออนไลน์']:[]),'ตั้งค่า']};
+const names=Object.keys(PAGES),GROUPS={'💰\nเงิน':['ภาพรวม','รายการทั้งหมด','รายการประจำ','สรุปรายงาน','งบประมาณ'].filter(n=>PAGES[n]),'🎯\nหนี้/ออม':['ผ่อนชำระ','เป้าหมาย'],'📈\nลงทุน':['ความมั่งคั่ง','วิเคราะห์หุ้น','ทองและดอลลาร์'].filter(n=>PAGES[n]),'🧰\nเครื่องมือ':['หนี้ ต้นทุน ภาษี','ความรู้การเงิน',...(PAGES['ออนไลน์']?['ออนไลน์']:[]),'ตั้งค่า']};
 const subs=Object.values(GROUPS).find(l=>l.includes(names[tab]))||[];
 const LABEL={'หนี้ ต้นทุน ภาษี':'คำนวณ','ความรู้การเงิน':'ความรู้','ตั้งค่า':'⚙️ ตั้งค่า'};
 const go=n=>()=>{marked=null;tab=names.indexOf(n);render()};
@@ -263,5 +263,6 @@ render();
 <script src="config.js"></script>
 <script src="online.js"></script>
 <script src="gold.js"></script>
+<script src="plus.js"></script>
 </body>
 </html>

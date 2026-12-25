@@ -5,7 +5,7 @@ const cfg=window.CONFIG||{};
 const sb=cfg.url&&cfg.key&&window.supabase?window.supabase.createClient(cfg.url,cfg.key):null;
 let meta=get('sync')||{},user=null,msg='',conflict=null,timer,busy=false,rev=0;
 const say=m=>{msg=m;const e=document.getElementById('syncmsg');if(e)e.textContent=m};
-const empty=()=>!S.tx.length&&!S.loans.length&&!S.goals.length&&!S.stocks.length&&!S.assets.length&&!Object.keys(S.budget).length;
+const empty=()=>!S.tx.length&&!S.loans.length&&!S.goals.length&&!S.stocks.length&&!S.assets.length&&!S.recur.length&&S.worth.cash===undefined&&!Object.keys(S.budget).length;
 function apply(r){put('backup_before_sync',S);for(const k in S){S[k]=r.data[k]??S[k];put(k,S[k])}meta={user:user.id,at:r.updated_at,dirty:false};put('sync',meta);editing=null;render()}
 async function push(){const n=rev;const{data,error}=await sb.from('app_data').upsert({user_id:user.id,data:S,updated_at:new Date().toISOString()}).select('updated_at').single();if(error)throw error;meta={user:user.id,at:data.updated_at,dirty:n!==rev};put('sync',meta)}
 async function sync(){
@@ -16,12 +16,13 @@ async function sync(){
   else if(same&&r.updated_at===meta.at){if(meta.dirty)await push()}
   else if((same&&!meta.dirty)||empty())apply(r);
   else{conflict=r;render()}
+  if(!conflict)window.runRecurring?.();
   say(conflict?'ข้อมูลสองที่ไม่ตรงกัน เลือกด้านล่าง':'ซิงก์แล้ว '+new Date().toLocaleTimeString('th-TH'))}
  catch(e){say('ซิงก์ไม่สำเร็จ: '+e.message)}
  busy=false;if(meta.dirty&&!conflict&&navigator.onLine)later()}
 function later(){clearTimeout(timer);timer=setTimeout(sync,2000)}
 window.cloudChanged=()=>{rev++;meta.dirty=true;put('sync',meta);if(user)later()};
-if(sb)sb.auth.onAuthStateChange((_,s)=>{const u=s?.user||null,changed=u?.id!==user?.id;user=u;if(changed){conflict=null;setTimeout(()=>{sync();render()})}});
+if(sb)sb.auth.onAuthStateChange((_,s)=>{const u=s?.user||null,changed=u?.id!==user?.id;user=u;if(!u)setTimeout(()=>window.runRecurring?.());if(changed){conflict=null;setTimeout(()=>{sync();render()})}});
 addEventListener('online',sync);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 
