@@ -25,22 +25,41 @@ function csv(list){
  const a=h('a',{href:URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'})),download:'money-'+iso()+'.csv'});
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 
-PAGES['ความมั่งคั่ง']=()=>{
+function wealth(){
  const m=load('market',{gb:58300,usd:34.06,gd:'2026-12-25',ud:'2026-12-24'});
  const set=typeof S.worth.cash==='number',cash=set?Math.round((S.worth.cash+ledger()-S.worth.base)*100)/100:ledger();
  const stocks=S.stocks.reduce((a,s)=>a+(s.q||0)*(s.p||0),0);
- const asset=k=>S.assets.filter(l=>l.kind===k).reduce((a,l)=>a+l.qty*(k==='gold'?m.gb:m.usd),0);
+ const asset=k=>S.assets.filter(l=>l.kind===k).reduce((a,l)=>a+l.qty*unitPrice(l,m),0);
  const gold=asset('gold'),usd=asset('usd');
  const debt=S.loans.reduce((a,l)=>a+l.per*Math.max(0,l.n-l.paid),0);
+ const net=Math.round((cash+stocks+gold+usd-debt)*100)/100;
+ return{m,set,cash,stocks,gold,usd,debt,net}}
+// เก็บยอดสุทธิวันละจุด ไว้วาดกราฟย้อนหลัง
+function snapshot(w){
+ if(!(w.set||S.tx.length||S.loans.length||w.stocks||w.gold||w.usd))return;
+ const d=iso();S.nw=[...S.nw.filter(x=>x.d!==d),{d,v:w.net}].slice(-365);
+ try{localStorage.setItem('nw',JSON.stringify(S.nw))}catch(e){}}
+
+PAGES['ความมั่งคั่ง']=()=>{
+ updateMarket();
+ const w=wealth(),{m,set,cash,stocks,gold,usd,debt,net}=w;snapshot(w);
  const saved=S.goals.reduce((a,g)=>a+(g.saved||0),0);
  const i=h('input',{type:'number',step:'0.01',value:cash,inputMode:'decimal',ariaLabel:'เงินสดและเงินฝาก'});
  i.onchange=()=>{S.worth=i.value===''?{}:{cash:+i.value,base:ledger()};save()};
  const missing=S.stocks.filter(s=>!s.q).map(s=>s.sym);
- return[sumCard(row('ความมั่งคั่งสุทธิ',money(cash+stocks+gold+usd-debt))),
-  card(row('เงินสดและเงินฝาก',money(cash)),row('หุ้น',money(stocks)),row('ทอง',money(gold)),row('ดอลลาร์',money(usd)),row('หนี้คงเหลือ','−'+money(debt)),h('small',{},'ราคาทอง ณ '+m.gd),
+ const parts=[['เงินสดและเงินฝาก',cash,'#9cc9a0'],['หุ้น',stocks,'#a99be0'],['ทอง',gold,'#e8b923'],['ดอลลาร์',usd,'#72c4d9']];
+ const total=parts.reduce((a,p)=>a+Math.max(0,p[1]),0);
+ let at=0;const cone=parts.filter(p=>p[1]>0).map(p=>p[2]+' '+at+'% '+(at+=p[1]/total*100)+'%').join();
+ const hist=S.nw.map(x=>({v:x.v,label:thDate(x.d)}));
+ return[sumCard(row('ความมั่งคั่งสุทธิ',money(net))),
+  card(h('h2',{},'สัดส่วนทรัพย์สิน'),h('div',{className:'donut',style:'background:'+(total?'conic-gradient('+cone+')':'var(--line)')},h('span',{},money(Math.round(total*100)/100))),
+   parts.map(([t,v,c])=>row([h('i',{className:'dot',style:'background:'+c}),t],(total&&v>0?Math.round(v/total*100)+'% · ':'')+money(Math.round(v*100)/100))),
+   row('หนี้คงเหลือ','−'+money(debt)),h('small',{},'ราคาทอง ณ '+m.gd),
    saved?h('small',{},'เงินออมตามเป้าหมาย '+money(saved)+' ถือว่ารวมอยู่ในเงินสดและเงินฝากแล้ว'):'',
    missing.length?h('small',{},'ยังไม่ใส่จำนวนหุ้น '+missing.length+' ตัว'):''),
+  card(h('h2',{},'ความมั่งคั่งย้อนหลัง'),hist.length>1?lineChart(hist,[],'กราฟความมั่งคั่งสุทธิ'):h('small',{},'แอปเริ่มเก็บยอดวันละครั้ง กราฟจะขึ้นเมื่อมีข้อมูลอย่างน้อย 2 วัน')),
   h('div',{className:'card cashcard'},h('h2',{},'เงินสดและเงินฝากจริงตอนนี้'),h('label',{className:'cashbox'},h('span',{},'฿'),i),h('small',{},'กรอกครั้งเดียว แอปบวกลบให้เอง'),set?btn('ใช้ยอดคงเหลือในแอป '+money(ledger()),()=>{S.worth={};save()}):'')]};
+snapshot(wealth());
 
 const cfg=window.CONFIG||{};
 render();

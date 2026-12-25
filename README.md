@@ -16,7 +16,6 @@
 2. Secrets: เพิ่ม ANTHROPIC_API_KEY (ห้ามใส่คีย์นี้ใน repo)
 
 ## ยังไม่มี
-- ราคาทอง
 - แจ้งเตือนตอนปิดแอป / LINE
 
 ## ราคาหุ้นจาก Google Sheets

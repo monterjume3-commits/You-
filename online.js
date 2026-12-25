@@ -77,18 +77,31 @@ function stockPrices(){
   try{const u=new URL(url.value.trim());u.searchParams.set('symbols',S.stocks.map(s=>s.sym).join(','));
    const r=await(await fetch(u)).json();if(r.error)throw new Error(r.error);
    const d=iso(),miss=[];
-   S.stocks.forEach(s=>{const p=r.prices[s.sym];if(!p){miss.push(s.sym);return}s.hist=[...(s.hist||[{d:'ก่อนหน้า',p:s.p}]).filter(x=>x.d!==d),{d,p}].slice(-60);s.p=p;const i=r.info?.[s.sym];if(i){if(i.div>0)s.v=i.div;s.h52=i.high;s.l52=i.low;s.closes=i.closes;for(const k of ['e','b','de','g'])if(i[k]!=null)s[k]=i[k];s.asof=i.asof}});
+   S.stocks.forEach(s=>{const p=r.prices[s.sym];if(!p){miss.push(s.sym);return}s.hist=[...(s.hist||[{d:'ก่อนหน้า',p:s.p}]).filter(x=>x.d!==d),{d,p}].slice(-60);s.p=p;const i=r.info?.[s.sym];if(i){if(i.div>0)s.v=i.div;s.h52=i.high;s.l52=i.low;s.closes=i.closes;s.dates=i.dates;for(const k of ['e','b','de','g'])if(i[k]!=null)s[k]=i[k];s.asof=i.asof}});
    if(b.dataset.quiet){try{localStorage.setItem('stocks',JSON.stringify(S.stocks))}catch(e){}window.cloudChanged?.();if(!document.activeElement?.matches('input,select,textarea'))render()}else{save();alert(miss.length?'ไม่พบราคา: '+miss.join(', '):'อัปเดตราคาแล้ว')}}
   catch(e){st.textContent='ดึงราคาไม่สำเร็จ: '+e.message}
   b.disabled=false},'main');
  return card(h('h2',{},'ราคาจาก Google Sheets'),url,b,st)}
 const stockPage=PAGES['วิเคราะห์หุ้น'];
+let range='1Y';
 function priceChart(s){
- const c=s.closes.map(Number),lo=Math.min(...c),hi=Math.max(...c);
- const pts=c.map((v,i)=>(i/(c.length-1)*300).toFixed(1)+','+(95-(v-lo)/((hi-lo)||1)*90).toFixed(1)).join(' ');
- const g=h('div',{});g.innerHTML='<svg viewBox="0 0 300 100" style="width:100%" role="img" aria-label="กราฟราคา 1 ปี"><polyline fill="none" stroke="#ff805c" stroke-width="2" points="'+pts+'"/></svg>';
- return card(h('h2',{},s.sym+' ย้อนหลัง 1 ปี'),g,row('สูง/ต่ำ 52 สัปดาห์',s.h52+' / '+s.l52),row('ปันผลรวม 1 ปี',s.v?money(s.v):'ไม่มีข้อมูล'),s.asof?h('small',{},'งบการเงินรอบ '+s.asof):'')}
-PAGES['วิเคราะห์หุ้น']=()=>[stockPrices(),...stockPage(),...S.stocks.filter(s=>s.closes?.length>1).map(priceChart)];
+ const box=h('div',{}),n=s.closes?.length||0,dated=s.dates?.length===n;
+ // สคริปต์ Google Sheets รุ่นเก่าส่งราคารายสัปดาห์แบบไม่มีวันที่
+ const all=(s.closes||[]).map((v,i)=>({v:+v,d:dated?s.dates[i]:'',label:dated?thDate(s.dates[i]):i===n-1?'ล่าสุด':(n-1-i)+' สัปดาห์ก่อน'}));
+ const R=[['1W','1 สัปดาห์',7,0],['1M','1 เดือน',31,5],['3M','3 เดือน',92,14],['6M','6 เดือน',183,27],['1Y','1 ปี',366,0]].filter(r=>dated||r[0]!=='1W');
+ const draw=()=>{const r=R.find(x=>x[0]===range)||R.at(-1);
+  let pts=all;
+  if(dated){const from=new Date(Date.parse(all.at(-1).d)-r[2]*864e5).toISOString().slice(0,10);pts=all.filter(p=>p.d>=from)}else if(r[3])pts=all.slice(-r[3]);
+  const refs=[];if(s.c>0)refs.push({v:s.c,name:'ต้นทุนเฉลี่ย',color:'#8b6fd6'});if(s.t>0)refs.push({v:s.t,name:'ราคาที่อยากซื้อ',color:'#e8a013'});
+  const seg=h('div',{className:'subs',style:'margin-top:8px'},R.map(x=>btn(x[1],()=>{range=x[0];draw()},x===r?'on':'')));
+  box.replaceChildren(lineChart(pts,refs,'กราฟราคา '+s.sym+' '+r[1]),seg)};
+ if(n>1)draw();else box.append(h('small',{},'ยังไม่มีข้อมูลกราฟ กดอัปเดตราคาด้านบน'));
+ const gain=s.c>0&&s.q>0?(s.p-s.c)*s.q:null;
+ return card(h('h2',{},'📈 กราฟ '+s.sym),box,
+  gain===null?h('small',{},'ใส่ต้นทุนเฉลี่ยและจำนวนหุ้นด้านล่าง แล้วกดคำนวณ เพื่อดูกำไรขาดทุน'):row((gain>0?'🟢 กำไร':gain<0?'🔴 ขาดทุน':'เท่าทุน')+' '+Math.abs((s.p-s.c)/s.c*100).toFixed(2)+'%',(gain>0?'+':'')+money(Math.round(gain*100)/100)),
+  s.h52?row('สูง/ต่ำ 52 สัปดาห์',s.h52+' / '+s.l52):'',s.v?row('ปันผลรวม 1 ปี',money(s.v)):'',s.asof?h('small',{},'งบการเงินรอบ '+s.asof):'')}
+PAGES['วิเคราะห์หุ้น']=()=>{const[saved,...rest]=stockPage(),s=S.stocks.find(x=>x.sym===pick)||S.stocks.find(x=>x.closes?.length>1);
+ return[stockPrices(),saved,...(s?[priceChart(s)]:[]),...rest]};
 
 PAGES['ออนไลน์']=()=>(sb?[account(),reminders(),slip(),ai(),fx()]:[reminders(),slip(),fx(),account()]).map(c=>(c.classList.add('tool'),c));
 const home=PAGES['ภาพรวม'];

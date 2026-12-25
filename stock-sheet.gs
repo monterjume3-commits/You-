@@ -45,17 +45,22 @@ function getData(symbols) {
   const since = Date.now() / 1000 - 365 * 86400;
   const cache = CacheService.getScriptCache();
   symbols.forEach(s => {
-    const hit = cache.get('v2:' + s);
+    const hit = cache.get('v3:' + s);
     if (hit) { const c = JSON.parse(hit); prices[s] = c.price; info[s] = c.info; return; }
-    const r = UrlFetchApp.fetch('https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(s) + '.BK?range=1y&interval=1wk&events=div', { muteHttpExceptions: true });
+    const r = UrlFetchApp.fetch('https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(s) + '.BK?range=1y&interval=1d&events=div', { muteHttpExceptions: true });
     if (r.getResponseCode() !== 200) { Logger.log(s + ': HTTP ' + r.getResponseCode()); return; }
     const d = JSON.parse(r.getContentText()).chart.result[0], m = d.meta;
     if (!(m.regularMarketPrice > 0)) return;
     prices[s] = m.regularMarketPrice;
     const div = Object.values((d.events || {}).dividends || {}).filter(x => x.date >= since).reduce((a, x) => a + x.amount, 0);
-    info[s] = { div: Math.round(div * 10000) / 10000, high: m.fiftyTwoWeekHigh, low: m.fiftyTwoWeekLow, closes: d.indicators.quote[0].close.filter(v => v > 0) };
+    info[s] = { div: Math.round(div * 10000) / 10000, high: m.fiftyTwoWeekHigh, low: m.fiftyTwoWeekLow, closes: [], dates: [] };
+    d.indicators.quote[0].close.forEach((v, i) => {
+      if (!(v > 0)) return;
+      info[s].closes.push(Math.round(v * 100) / 100);
+      info[s].dates.push(new Date((d.timestamp[i] + 7 * 3600) * 1000).toISOString().slice(0, 10));
+    });
     try { Object.assign(info[s], getFinance(s)); } catch (err) { Logger.log(s + ' งบ: ' + err); }
-    cache.put('v2:' + s, JSON.stringify({ price: prices[s], info: info[s] }), 900);
+    cache.put('v3:' + s, JSON.stringify({ price: prices[s], info: info[s] }), 900);
   });
   return { prices, info };
 }
