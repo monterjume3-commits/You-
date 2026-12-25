@@ -114,10 +114,12 @@ if(ed){type.value=ed.type;fill();cat.value=ed.cat;amt.value=ed.amt;d.value=ed.d}
 return[totals(S.tx),form(ed?'แก้ไขรายการ':'เพิ่มรายการ',[type,amt,cat,d,ed?btn('ยกเลิก',()=>{editing=null;render()}):''],v=>{const x={...v,amt:+v.amt};if(ed)Object.assign(ed,x);else S.tx.unshift(x);editing=null}),card(h('h2',{},'รายการล่าสุด'),S.tx.length?S.tx.slice(0,30).map((t,i)=>row([t.cat,h('small',{},t.d)],[h('div',{className:'amt'},(t.type==='in'?'+':'−')+money(t.amt)),acts(btn('แก้ไข',()=>{editing=t;render();scrollTo(0,0)}),del(S.tx,i))])):h('small',{},'ยังไม่มีรายการ'))]},
 'ตั้งค่า':()=>[backup()],
 'สรุปรายงาน':()=>{
-const list=inMonth(),out=list.filter(t=>t.type==='out'),all=sum(out);
-const parts=C.out.map((c,i)=>({c,col:COL[i],v:sum(out.filter(t=>t.cat===c))})).filter(p=>p.v).sort((a,b)=>b.v-a.v);
+const list=inMonth();
+const pie=(type,title)=>{const rows=list.filter(t=>t.type===type),all=sum(rows);
+const parts=C[type].map((c,i)=>({c,col:COL[i],v:sum(rows.filter(t=>t.cat===c))})).filter(p=>p.v).sort((a,b)=>b.v-a.v);
 let at=0;const g=parts.map(p=>p.col+' '+at+'% '+(at+=p.v/all*100)+'%').join();
-return[months(),totals(list),card(h('h2',{},'แยกตามหมวดหมู่'),h('div',{className:'donut',style:'background:'+(all?'conic-gradient('+g+')':'var(--line)')},h('span',{},money(all))),parts.map(p=>row([h('i',{className:'dot',style:'background:'+p.col}),p.c],Math.round(p.v/all*100)+'% · '+money(p.v))))]},
+return card(h('h2',{},title),h('div',{className:'donut',style:'background:'+(all?'conic-gradient('+g+')':'var(--line)')},h('span',{},money(all))),parts.map(p=>row([h('i',{className:'dot',style:'background:'+p.col}),p.c],Math.round(p.v/all*100)+'% · '+money(p.v))))};
+return[months(),totals(list),pie('in','รายรับตามหมวดหมู่'),pie('out','รายจ่ายตามหมวดหมู่')]},
 'งบประมาณ':()=>{
 const out=inMonth().filter(t=>t.type==='out');
 return[months(),...Object.entries(S.budget).map(([c,max])=>{const used=sum(out.filter(t=>t.cat===c));return card(h('h2',{},c),row('ใช้ไป '+money(used),'งบ '+money(max)),bar(used/max*100),used>max?h('small',{},'เกินงบแล้ว'):'',btn('ลบ',()=>{delete S.budget[c];save()}))}),form('ตั้งงบรายเดือน',[select('cat',C.out.map(c=>[c,c])),field('max','วงเงิน','number')],v=>{S.budget[v.cat]=+v.max})]},
