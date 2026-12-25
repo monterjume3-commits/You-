@@ -15,14 +15,19 @@ let q='',kind='',ym='',limit=50;
 PAGES['รายการทั้งหมด']=()=>{
  const out=h('div',{});
  const find=()=>S.tx.filter(t=>(!kind||t.type===kind)&&(!ym||t.d.startsWith(ym))&&(!q||[t.cat,t.name,t.d,t.amt].join(' ').toLowerCase().includes(q.toLowerCase()))).sort((a,b)=>b.d.localeCompare(a.d));
- const draw=()=>{const a=find();out.replaceChildren(totals(a),card(h('h2',{},'พบ '+a.length+' รายการ'),
-  a.slice(0,limit).map(t=>row([t.cat,h('small',{},t.d+(t.name?' '+t.name:''))],[h('div',{className:'amt'},(t.type==='in'?'+':'−')+money(t.amt)),acts(btn('แก้ไข',()=>{editing=t;tab=0;render();scrollTo(0,0)}),del(S.tx,S.tx.indexOf(t)))])),
-  a.length>limit?btn('ดูเพิ่ม',()=>{limit+=50;draw()}):''))};
- const s=h('input',{type:'search',value:q,placeholder:'ค้นหาหมวด ชื่อ วันที่ หรือยอดเงิน',ariaLabel:'ค้นหารายการ'});s.oninput=()=>{q=s.value;limit=50;draw()};
- const k=select('kind',[['','รับและจ่าย'],['out','รายจ่าย'],['in','รายรับ']]);k.value=kind;k.onchange=()=>{kind=k.value;draw()};
+ const day=d=>new Date(d+'T00:00').toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'});
+ const stat=(label,v,c)=>h('div',{className:'stat '+c},h('small',{},label),h('b',{},v.toLocaleString('th-TH',{maximumFractionDigits:2})));
+ const item=t=>{const[icon,...name]=t.cat.split(' ');return h('div',{className:'tx'},h('span',{className:'ico'},icon),
+  h('div',{className:'info'},h('b',{},t.name||name.join(' ')),h('small',{},day(t.d))),
+  h('div',{className:'end'},h('b',{className:t.type},(t.type==='in'?'+':'−')+money(t.amt)),acts(btn('แก้ไข',()=>{editing=t;tab=0;render();scrollTo(0,0)}),del(S.tx,S.tx.indexOf(t)))))};
+ const draw=()=>{const a=find(),inc=sum(a.filter(t=>t.type==='in')),exp=sum(a.filter(t=>t.type==='out'));
+  out.replaceChildren(h('div',{className:'stats'},stat('รายรับ',inc,'in'),stat('รายจ่าย',exp,'out'),stat('คงเหลือ',Math.round((inc-exp)*100)/100,'')),
+  card(h('h2',{},'พบ '+a.length+' รายการ'),a.slice(0,limit).map(item),a.length>limit?btn('ดูเพิ่ม',()=>{limit+=50;draw()}):''))};
+ const s=h('input',{type:'search',value:q,placeholder:'🔍 ค้นหารายการ',ariaLabel:'ค้นหารายการ'});s.oninput=()=>{q=s.value;limit=50;draw()};
+ const seg=h('div',{className:'seg'},[['','ทั้งหมด'],['in','รายรับ'],['out','รายจ่าย']].map(([v,label])=>{const b=btn(label,()=>{kind=v;[...seg.children].forEach(x=>x.classList.toggle('main',x===b));draw()},kind===v?'main':'');return b}));
  const mo=h('input',{type:'month',value:ym,ariaLabel:'เลือกเดือน'});mo.onchange=()=>{ym=mo.value;draw()};
  draw();
- return[card(s,k,mo,btn('ส่งออก CSV (ตามที่กรองอยู่)',()=>csv(find()),'main')),out]};
+ return[h('div',{className:'card filters'},s,seg,mo,btn('⬇️ ส่งออก CSV',()=>csv(find()))),out]};
 
 function csv(list){
  // กันข้อความที่ Excel จะตีความเป็นสูตร
