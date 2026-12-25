@@ -1,0 +1,94 @@
+(()=>{
+const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const cfg=window.CONFIG||{};
+const sb=cfg.url&&cfg.key&&window.supabase?window.supabase.createClient(cfg.url,cfg.key):null;
+let meta=get('sync')||{},user=null,msg='',conflict=null,timer,busy=false,rev=0;
+const say=m=>{msg=m;const e=document.getElementById('syncmsg');if(e)e.textContent=m};
+const empty=()=>!S.tx.length&&!S.loans.length&&!S.goals.length&&!S.stocks.length&&!Object.keys(S.budget).length;
+function apply(r){put('backup_before_sync',S);for(const k in S){S[k]=r.data[k]??S[k];put(k,S[k])}meta={user:user.id,at:r.updated_at,dirty:false};put('sync',meta);editing=null;render()}
+async function push(){const n=rev;const{data,error}=await sb.from('app_data').upsert({user_id:user.id,data:S,updated_at:new Date().toISOString()}).select('updated_at').single();if(error)throw error;meta={user:user.id,at:data.updated_at,dirty:n!==rev};put('sync',meta)}
+async function sync(){
+ if(!user||busy||conflict)return;busy=true;
+ try{const{data:r,error}=await sb.from('app_data').select('data,updated_at').maybeSingle();if(error)throw error;
+  const same=meta.user===user.id;
+  if(!r)await push();
+  else if(same&&r.updated_at===meta.at){if(meta.dirty)await push()}
+  else if((same&&!meta.dirty)||empty())apply(r);
+  else{conflict=r;render()}
+  say(conflict?'ข้อมูลสองที่ไม่ตรงกัน เลือกด้านล่าง':'ซิงก์แล้ว '+new Date().toLocaleTimeString('th-TH'))}
+ catch(e){say('ซิงก์ไม่สำเร็จ: '+e.message)}
+ busy=false;if(meta.dirty&&!conflict&&navigator.onLine)later()}
+function later(){clearTimeout(timer);timer=setTimeout(sync,2000)}
+window.cloudChanged=()=>{rev++;meta.dirty=true;put('sync',meta);if(user)later()};
+if(sb)sb.auth.onAuthStateChange((_,s)=>{const u=s?.user||null,changed=u?.id!==user?.id;user=u;if(changed){conflict=null;setTimeout(()=>{sync();render()})}});
+addEventListener('online',sync);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+
+function account(){
+ if(!sb)return card(h('h2',{},'บัญชีและซิงก์'),h('small',{},'ยังไม่ได้ตั้งค่า ใส่ url และ key ใน config.js ตาม README'));
+ const m=h('small',{id:'syncmsg'},msg);
+ if(user)return card(h('h2',{},'บัญชีและซิงก์'),h('small',{},user.email),m,
+  conflict?[btn('ใช้ข้อมูลบนคลาวด์',()=>{const r=conflict;conflict=null;apply(r)}),btn('ใช้ข้อมูลเครื่องนี้',async()=>{conflict=null;try{await push();say('ซิงก์แล้ว')}catch(e){say(e.message)}render()})]:btn('ซิงก์ตอนนี้',sync,'main'),
+  btn('ออกจากระบบ',async()=>{await sb.auth.signOut()}));
+ const em=field('email','อีเมล','email'),pw=field('pw','รหัสผ่าน (6 ตัวขึ้นไป)','password');
+ const go=async fn=>{say('กำลังดำเนินการ');const{data,error}=await sb.auth[fn]({email:em.value,password:pw.value});say(error?error.message:data.session?'เข้าสู่ระบบแล้ว':'เช็กอีเมลเพื่อยืนยันบัญชี')};
+ return card(h('h2',{},'บัญชีและซิงก์'),em,pw,btn('เข้าสู่ระบบ',()=>go('signInWithPassword'),'main'),btn('สมัครใหม่',()=>go('signUp')),m)}
+
+function alerts(){
+ const d=iso(),ym=d.slice(0,7),day=+d.slice(8),last=new Date(+d.slice(0,4),+d.slice(5,7),0).getDate(),out=[];
+ S.loans.forEach(l=>{if(!l.due||l.paid>=l.n||S.tx.some(t=>l.id&&t.loan===l.id&&t.d.startsWith(ym)))return;const left=Math.min(l.due,last)-day;if(left<=3)out.push(l.name+(left<0?' เลยกำหนด '+(-left)+' วัน':left?' ครบกำหนดใน '+left+' วัน':' ครบกำหนดวันนี้'))});
+ for(const[c,max]of Object.entries(S.budget)){const u=sum(S.tx.filter(t=>t.type==='out'&&t.cat===c&&t.d.startsWith(ym)));if(u>=max*.8)out.push(c+' ใช้ไป '+Math.round(u/max*100)+'% ของงบ')}
+ return out}
+async function notify(){const a=alerts();if(!a.length||!('Notification'in window)||Notification.permission!=='granted'||get('notified')===iso())return;const r=await navigator.serviceWorker?.ready;r?.showNotification('สมุดเงิน',{body:a.join('\n'),icon:'icon.svg'});put('notified',iso())}
+function reminders(){
+ return card(h('h2',{},'แจ้งเตือน'),h('small',{},'เตือนเมื่อเปิดแอป ใส่วันครบกำหนดของแต่ละรายการผ่อน'),
+  S.loans.map(l=>{const i=h('input',{type:'number',min:1,max:31,value:l.due||'',placeholder:'วันที่',ariaLabel:'วันครบกำหนด '+l.name,style:'width:90px'});i.onchange=()=>{l.due=Math.min(31,Math.max(0,Math.floor(+i.value)))||0;save()};return row(l.name,i)}),
+  btn('เปิดการแจ้งเตือน',async()=>{if(!('Notification'in window))return;await Notification.requestPermission();notify()},'main'))}
+
+function slip(){
+ const file=h('input',{type:'file',accept:'image/*',ariaLabel:'รูปสลิป'}),st=h('small',{},'อ่านในเครื่อง ครั้งแรกต้องต่อเน็ตเพื่อโหลดตัวอ่าน ตรวจยอดก่อนบันทึกทุกครั้ง');
+ const amt=field('a','ยอดเงิน','number'),cat=select('c',C.out.map(c=>[c,c]));
+ file.onchange=async()=>{if(!file.files[0])return;st.textContent='กำลังอ่านสลิป';try{
+  const{data:{text}}=await Tesseract.recognize(file.files[0],'tha+eng');
+  const num='([\\d,]+\\.\\d{2})',m=text.match(new RegExp('(?:จ\\s*ํ?\\s*า?\\s*น\\s*ว\\s*น|Amount)[^\\d]{0,20}'+num,'i'));
+  const all=(text.match(/[\d,]+\.\d{2}/g)||[]).map(x=>+x.replace(/,/g,'')).filter(x=>x>0);
+  const v=m?+m[1].replace(/,/g,''):Math.max(0,...all);amt.value=v||'';st.textContent=v?'ตรวจยอดแล้วกดเพิ่มรายจ่าย':'อ่านยอดไม่ได้ กรอกเอง'}catch(e){st.textContent='อ่านไม่สำเร็จ กรอกเอง'}};
+ return card(h('h2',{},'ลงรายการจากสลิป'),file,st,amt,cat,btn('เพิ่มรายจ่าย',()=>{if(!(+amt.value>0))return;S.tx.unshift({type:'out',amt:+amt.value,cat:cat.value,d:iso()});save()},'main'))}
+
+function ai(){
+ const out=h('p',{style:'white-space:pre-wrap'},''),b=btn('สรุปเดือนนี้',async()=>{
+  if(!user){out.textContent='เข้าสู่ระบบก่อน';return}b.disabled=true;out.textContent='กำลังสรุป';
+  const month={};S.tx.filter(t=>t.d.startsWith(iso().slice(0,7))).forEach(t=>{const k=(t.type==='in'?'รายรับ ':'รายจ่าย ')+t.cat;month[k]=(month[k]||0)+t.amt});
+  const{data,error}=await sb.functions.invoke('summary',{body:{month,budget:S.budget}});
+  out.textContent=error?'สรุปไม่สำเร็จ ตรวจการตั้งค่าฟังก์ชัน summary':data.text;b.disabled=false},'main');
+ return card(h('h2',{},'AI สรุปการใช้เงิน'),h('small',{},'ส่งเฉพาะยอดรวมตามหมวดและงบ'),b,out)}
+
+function fx(){
+ const out=h('div',{});
+ const load=async()=>{out.textContent='กำลังโหลด';const rows=[];let date='';try{for(const c of['USD','EUR','JPY','CNY']){const r=await(await fetch('https://api.frankfurter.dev/v1/latest?base='+c+'&symbols=THB')).json();date=r.date;rows.push(row(c==='JPY'?'100 JPY':'1 '+c,money(r.rates.THB*(c==='JPY'?100:1))))}out.replaceChildren(...rows,h('small',{},'อัตราอ้างอิง ณ '+date))}catch(e){out.textContent='โหลดไม่สำเร็จ'}};
+ return card(h('h2',{},'อัตราแลกเปลี่ยน'),btn('ดูอัตราล่าสุด',load),out)}
+
+function stockPrices(){
+ const url=h('input',{type:'url',value:get('stockUrl')||'',placeholder:'ลิงก์ /exec?token=รหัสลับ',ariaLabel:'ลิงก์สคริปต์ Google Sheets',style:'width:100%'}),st=h('small',{},'');
+ url.onchange=()=>put('stockUrl',url.value.trim());
+ const b=btn('อัปเดตราคา',async()=>{
+  if(!url.value||!S.stocks.length){st.textContent=url.value?'บันทึกหุ้นอย่างน้อยหนึ่งตัวก่อน':'ใส่ลิงก์สคริปต์ก่อน';return}
+  b.disabled=true;st.textContent='กำลังดึงราคา';
+  try{const u=new URL(url.value.trim());u.searchParams.set('symbols',S.stocks.map(s=>s.sym).join(','));
+   const r=await(await fetch(u)).json();if(r.error)throw new Error(r.error);
+   const d=iso(),miss=[];
+   S.stocks.forEach(s=>{const p=r.prices[s.sym];if(!p){miss.push(s.sym);return}s.hist=[...(s.hist||[{d:'ก่อนหน้า',p:s.p}]).filter(x=>x.d!==d),{d,p}].slice(-60);s.p=p});
+   save();alert(miss.length?'ไม่พบราคา: '+miss.join(', '):'อัปเดตราคาแล้ว')}
+  catch(e){st.textContent='ดึงราคาไม่สำเร็จ: '+e.message}
+  b.disabled=false},'main');
+ return card(h('h2',{},'ราคาจาก Google Sheets'),url,b,st)}
+const stockPage=PAGES['วิเคราะห์หุ้น'];
+PAGES['วิเคราะห์หุ้น']=()=>[stockPrices(),...stockPage()];
+
+PAGES['ออนไลน์']=()=>[account(),reminders(),slip(),ai(),fx()];
+const home=PAGES['ภาพรวม'];
+PAGES['ภาพรวม']=()=>{const a=alerts();return[...(a.length?[card(h('h2',{},'ต้องดูแล'),a.map(x=>h('div',{},x)))]:[]),...home()]};
+render();notify();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
