@@ -12,12 +12,15 @@ async function update(){
   if(!(r.rates.THB>0))throw 0;m.usd=r.rates.THB;m.ud=r.date}catch(e){bad.push('ดอลลาร์')}
  if(bad.length<2)keep();
  note=bad.length?'ดึงราคา'+bad.join('และ')+'ไม่สำเร็จ กรอกเองด้านล่างได้':'อัปเดตแล้ว';busy=false;if(here())render()}
+const GRAM=15.244,SIZES=[['0.125','ครึ่งสลึง'],['0.25','1 สลึง'],['0.5','2 สลึง'],['1','1 บาท'],['g','กรอกเป็นกรัม']];
+const round=n=>Math.round(n*100)/100;
+const title=l=>l.kind!=='gold'?'💵 '+l.qty.toLocaleString('th-TH')+' ดอลลาร์':'🥇 ทอง '+(l.size==='g'?l.grams+' กรัม':l.size?SIZES.find(x=>x[0]===l.size)[1]+(l.count>1?' × '+l.count:''):round(l.qty)+' บาท');
 const pct=(now,cost)=>(now-cost)/cost*100;
 const result=(now,cost)=>{const p=pct(now,cost);return(p>0?'🟢 กำไร ':p<0?'🔴 ขาดทุน ':'เท่าทุน ')+Math.abs(p).toFixed(2)+'%'};
 function lotCard(l,i){
  const now=l.kind==='gold'?m.gb:m.usd,cost=l.price*l.qty,value=now*l.qty,d=value-cost;
- return card(h('h2',{},l.kind==='gold'?'🥇 ทอง '+l.qty+' บาททอง':'💵 '+l.qty.toLocaleString('th-TH')+' ดอลลาร์'),
-  row('ซื้อที่',money(l.price)),row('ราคาตอนนี้',money(now)),row(result(now,l.price),(d>0?'+':'')+money(Math.round(d*100)/100)),
+ return card(h('h2',{},title(l)),
+  row('จ่ายไป',money(round(cost))),row('ตอนนี้มีค่า',money(round(value))),row(result(now,l.price),(d>0?'+':'')+money(round(d))),
   d<0?h('small',{},'ต้องขึ้นอีก '+pct(l.price,now).toFixed(2)+'% จึงเท่าทุน'):'',
   h('div',{style:'display:flex;gap:6px;justify-content:flex-end'},btn('แก้ไข',()=>{editLot=l;render();document.getElementById('lotform').scrollIntoView()}),del(S.assets,i)))}
 PAGES['ทองและดอลลาร์']=()=>{
@@ -29,13 +32,27 @@ PAGES['ทองและดอลลาร์']=()=>{
    i.onchange=()=>{if(+i.value>0){m[k]=+i.value;m[k==='usd'?'ud':'gd']=iso();keep();render()}};return h('label',{},h('small',{},t),i)}));
  const ed=S.assets.includes(editLot)?editLot:null;
  const kind=select('kind',[['gold','ทองคำแท่ง'],['usd','ดอลลาร์']]);
- const price=field('price','ราคาที่ซื้อ (บาทต่อหน่วย)','number'),qty=field('qty','จำนวน (บาททอง หรือ ดอลลาร์)','number');
- price.step=qty.step='any';
- if(ed){kind.value=ed.kind;price.value=ed.price;qty.value=ed.qty}
- const f=form(ed?'แก้ไขที่ซื้อไว้':'เพิ่มที่ซื้อไว้',[kind,price,qty,ed?btn('ยกเลิก',()=>{editLot=null;render()}):''],v=>{const x={kind:v.kind,price:+v.price,qty:+v.qty};if(ed)Object.assign(ed,x);else S.assets.push(x);editLot=null});
+ const size=select('size',SIZES);size.value='1';
+ const count=field('count','จำนวนชิ้น','number'),grams=field('grams','น้ำหนัก (กรัม)','number'),total=field('total','เงินที่จ่ายทั้งหมด (บาท)','number');
+ const rate=field('rate','ราคาที่ซื้อ (บาทต่อดอลลาร์)','number'),usd=field('usd','จำนวนดอลลาร์','number');
+ count.min=count.step='1';count.value=1;grams.step=rate.step='any';grams.min='0.001';rate.min='0.0001';
+ const wrap=(t,el)=>{el.style.width='100%';return h('label',{},h('small',{},t),el)};
+ const rows={size:wrap('ขนาดน้ำหนัก',size),count:wrap('จำนวนชิ้น',count),grams:wrap('น้ำหนัก (กรัม)',grams),total:wrap('เงินที่จ่ายทั้งหมด (บาท)',total),rate:wrap('ราคาที่ซื้อ (บาทต่อดอลลาร์)',rate),usd:wrap('จำนวนดอลลาร์',usd)};
+ // ช่องที่ซ่อนต้องปิดใช้งาน ไม่งั้นฟอร์มจะไม่ยอมบันทึก
+ const show=()=>{const gold=kind.value==='gold',g=size.value==='g';const on={size:gold,count:gold&&!g,grams:gold&&g,total:gold,rate:!gold,usd:!gold};
+  for(const k in rows){rows[k].hidden=!on[k];rows[k].querySelector('input,select').disabled=!on[k]}};
+ kind.onchange=size.onchange=show;
+ if(ed){kind.value=ed.kind;
+  if(ed.kind==='gold'){size.value=ed.size||'g';count.value=ed.count||1;grams.value=ed.size?ed.grams||'':+(ed.qty*GRAM).toFixed(3);total.value=round(ed.price*ed.qty)}
+  else{rate.value=ed.price;usd.value=ed.qty}}
+ show();
+ const f=form(ed?'แก้ไขที่ซื้อไว้':'เพิ่มที่ซื้อไว้',[kind,...Object.values(rows),ed?btn('ยกเลิก',()=>{editLot=null;render()}):''],v=>{let x;
+  if(v.kind==='gold'){const g=v.size==='g',qty=g?+v.grams/GRAM:+v.size*+v.count;x={kind:'gold',size:v.size,count:g?1:+v.count,grams:g?+v.grams:null,qty,price:+v.total/qty}}
+  else x={kind:'usd',price:+v.rate,qty:+v.usd};
+  if(ed)Object.assign(ed,x);else S.assets.push(x);editLot=null});
  f.id='lotform';
  const sums=[['gold','ทองรวม',m.gb],['usd','ดอลลาร์รวม',m.usd]].map(([k,t,now])=>{const a=S.assets.filter(l=>l.kind===k);if(a.length<2)return'';
-  const cost=a.reduce((s,l)=>s+l.price*l.qty,0),value=a.reduce((s,l)=>s+now*l.qty,0);return card(row(t,result(value,cost)),row('ต้นทุน '+money(cost),'ตอนนี้ '+money(value)))});
+  const cost=a.reduce((s,l)=>s+l.price*l.qty,0),value=a.reduce((s,l)=>s+now*l.qty,0);return card(row(t,result(value,cost)),row('ต้นทุน '+money(round(cost)),'ตอนนี้ '+money(round(value))))});
  const hist=(m.hist||[]).slice(-7).reverse();
  const news=(t,q)=>h('a',{href:'https://news.google.com/search?hl=th&gl=TH&ceid=TH:th&q='+encodeURIComponent(q),target:'_blank',rel:'noopener',style:'color:inherit;display:block;padding:6px 0'},t);
  return[prices,...S.assets.map(lotCard),...sums,f,manual,
