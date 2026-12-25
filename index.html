@@ -22,8 +22,7 @@ nav button,.months button{flex:none}
 nav button{background:none;border:0;border-radius:14px;color:var(--on);white-space:pre-line;padding:6px 0;font-size:13px;line-height:1.7;min-width:0}
 .subs{display:flex;gap:6px}
 .subs button{flex:1 1 auto;min-width:0;padding:6px 4px;font-size:13px}
-.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;text-align:center}
-.sum .row{flex-direction:column;gap:0;font-size:13px}
+.sum{display:grid;gap:0}
 nav button.on,.on{background:var(--card);color:var(--ink);font-weight:600}
 .months button.on,.subs button.on,.main{background:var(--top);color:var(--on);font-weight:600}
 .card,form{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;min-width:0}
@@ -40,6 +39,11 @@ small{color:var(--mute);display:block}
 .pills .paid{background:var(--ok)}
 .donut{width:190px;aspect-ratio:1;border-radius:50%;margin:8px auto;display:grid;place-items:center}
 .donut span{background:var(--card);width:125px;aspect-ratio:1;border-radius:50%;display:grid;place-content:center;text-align:center;font-weight:600}
+.acts{display:flex;gap:6px;justify-content:flex-end}
+.acts button{padding:6px 12px;font-size:13px}
+.row>:last-child:not(:first-child){text-align:right}
+.amt{white-space:nowrap}
+.sum .row{flex-direction:row;justify-content:space-between;font-size:15px}
 .dot{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px}
 </style>
 <link rel="manifest" href="manifest.json">
@@ -55,7 +59,7 @@ const iso=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).t
 const S={tx:load('tx',[]),budget:load('budget',{}),loans:load('loans',[]),goals:load('goals',[]),stocks:load('stocks',[])};
 const OLD={'อาหาร':0,'เดินทาง':1,'ที่พักและบิล':2,'ช้อปปิ้ง':4};
 S.tx.forEach(t=>{t.d=t.d||iso();const list=C[t.type];if(!list.includes(t.cat))t.cat=(t.type==='out'?list[OLD[t.cat]]:list.find(c=>c.endsWith(t.cat)))||list.at(-1)});
-let editing=null,pick='',tab=0,year=+iso().slice(0,4),month=+iso().slice(5,7);
+let editing=null,editLoan=null,editGoal=null,pick='',tab=0,year=+iso().slice(0,4),month=+iso().slice(5,7);
 const money=n=>n.toLocaleString('th-TH',{maximumFractionDigits:2})+' บาท';
 const sum=a=>a.reduce((s,t)=>s+Math.round(t.amt*100),0)/100;
 function h(tag,attrs,...kids){const e=document.createElement(tag);Object.assign(e,attrs);e.append(...kids.flat());return e}
@@ -65,8 +69,11 @@ const card=(...k)=>h('div',{className:'card'},...k);
 const bar=p=>h('div',{className:'bar'},h('i',{style:'width:'+Math.min(100,p)+'%'}));
 const field=(name,placeholder,type='text')=>h('input',Object.assign({name,placeholder,type,required:true,ariaLabel:placeholder},type==='number'?{min:'0.01',step:'0.01',inputMode:'decimal'}:{maxLength:40}));
 const save=()=>{for(const k in S)try{localStorage.setItem(k,JSON.stringify(S[k]))}catch(e){}window.cloudChanged?.();render()};
-const del=(arr,i)=>{const b=btn('ลบ',()=>{if(b.textContent==='ลบ'){b.textContent='กดอีกครั้งเพื่อลบ';return}arr.splice(i,1);save()});return b};
+const del=(arr,i)=>{const b=btn('ลบ',()=>{if(b.textContent==='ลบ'){b.textContent='ยืนยันลบ';return}arr.splice(i,1);save()});return b};
 function form(title,fields,done){const f=h('form',{},h('h2',{},title),fields,h('button',{className:'main'},'บันทึก'));f.onsubmit=e=>{e.preventDefault();done(Object.fromEntries(new FormData(f)));save()};return f}
+const acts=(...k)=>h('div',{className:'acts'},...k);
+const editBtn=fn=>btn('แก้ไข',()=>{fn();render();document.querySelector('#page form').scrollIntoView()});
+const fillForm=(f,o)=>{for(const k in o)if(f.elements[k])f.elements[k].value=o[k]??'';return f};
 const select=(name,list)=>h('select',{name,ariaLabel:name},list.map(([v,t])=>h('option',{value:v},t)));
 function months(){return card(row(btn('‹',()=>{year--;render()}),h('div',{},'ปี '+(year+543),' ',btn('›',()=>{year++;render()}))),h('div',{className:'months'},'ม.ค. ก.พ. มี.ค. เม.ย. พ.ค. มิ.ย. ก.ค. ส.ค. ก.ย. ต.ค. พ.ย. ธ.ค.'.split(' ').map((m,i)=>btn(m,()=>{month=i+1;render()},month===i+1?'on':''))))}
 const inMonth=()=>S.tx.filter(t=>t.d.startsWith(year+'-'+String(month).padStart(2,'0')));
@@ -79,7 +86,7 @@ const fill=()=>cat.replaceChildren(...C[type.value].map(c=>h('option',{},c)));ty
 const d=field('d','วันที่','date');d.value=iso();
 const amt=field('amt','จำนวนเงิน','number'),ed=S.tx.includes(editing)?editing:null;
 if(ed){type.value=ed.type;fill();cat.value=ed.cat;amt.value=ed.amt;d.value=ed.d}
-return[totals(S.tx),form(ed?'แก้ไขรายการ':'เพิ่มรายการ',[type,amt,cat,d,ed?btn('ยกเลิก',()=>{editing=null;render()}):''],v=>{const x={...v,amt:+v.amt};if(ed)Object.assign(ed,x);else S.tx.unshift(x);editing=null}),card(h('h2',{},'รายการล่าสุด'),S.tx.length?S.tx.slice(0,30).map((t,i)=>row([t.cat,h('small',{},t.d)],[(t.type==='in'?'+':'−')+money(t.amt)+' ',btn('แก้',()=>{editing=t;render();scrollTo(0,0)}),del(S.tx,i)])):h('small',{},'ยังไม่มีรายการ'))]},
+return[totals(S.tx),form(ed?'แก้ไขรายการ':'เพิ่มรายการ',[type,amt,cat,d,ed?btn('ยกเลิก',()=>{editing=null;render()}):''],v=>{const x={...v,amt:+v.amt};if(ed)Object.assign(ed,x);else S.tx.unshift(x);editing=null}),card(h('h2',{},'รายการล่าสุด'),S.tx.length?S.tx.slice(0,30).map((t,i)=>row([t.cat,h('small',{},t.d)],[h('div',{className:'amt'},(t.type==='in'?'+':'−')+money(t.amt)),acts(btn('แก้ไข',()=>{editing=t;render();scrollTo(0,0)}),del(S.tx,i))])):h('small',{},'ยังไม่มีรายการ'))]},
 'ตั้งค่า':()=>[backup()],
 'สรุปรายงาน':()=>{
 const list=inMonth(),out=list.filter(t=>t.type==='out'),all=sum(out);
@@ -89,8 +96,16 @@ return[months(),totals(list),card(h('h2',{},'แยกตามหมวดห�
 'งบประมาณ':()=>{
 const out=inMonth().filter(t=>t.type==='out');
 return[months(),...Object.entries(S.budget).map(([c,max])=>{const used=sum(out.filter(t=>t.cat===c));return card(h('h2',{},c),row('ใช้ไป '+money(used),'งบ '+money(max)),bar(used/max*100),used>max?h('small',{},'เกินงบแล้ว'):'',btn('ลบ',()=>{delete S.budget[c];save()}))}),form('ตั้งงบรายเดือน',[select('cat',C.out.map(c=>[c,c])),field('max','วงเงิน','number')],v=>{S.budget[v.cat]=+v.max})]},
-'ผ่อนชำระ':()=>[...S.loans.map((l,i)=>card(row(h('h2',{},l.name),del(S.loans,i)),row('จ่ายแล้ว '+money(Math.round(l.per*l.paid*100)/100),'จาก '+money(Math.round(l.per*l.n*100)/100)),bar(l.paid/l.n*100),row('ผ่อนแล้ว '+l.paid+'/'+l.n+' งวด','งวดละ '+money(l.per)),h('div',{className:'pills'},Array.from({length:l.n},(_,k)=>btn(k+1,()=>pay(l,k),k<l.paid?'paid':''))))),form('เพิ่มรายการผ่อน',[field('name','ชื่อ เช่น ผ่อนบ้าน'),field('per','ค่างวดต่อเดือน','number'),h('input',{name:'n',type:'number',min:1,max:480,required:true,placeholder:'จำนวนงวดทั้งหมด'}),h('input',{name:'paid',type:'number',min:0,max:480,placeholder:'จ่ายแล้วกี่งวด'}),select('cat',C.out.map(c=>[c,'หมวดรายจ่าย: '+c]))],v=>{S.loans.push({cat:v.cat,name:v.name,per:+v.per,n:+v.n,paid:Math.min(+v.paid,+v.n)})})],
-'เป้าหมาย':()=>[...S.goals.map((g,i)=>{const add=h('input',{type:'number',step:'0.01',placeholder:'ออมเพิ่ม',ariaLabel:'ออมเพิ่ม'});return card(row(h('h2',{},g.name),del(S.goals,i)),row('ออมแล้ว '+money(g.saved),'เป้า '+money(g.target)),bar(g.saved/g.target*100),row(add,btn('บันทึก',()=>{g.saved=Math.round((g.saved+Number(add.value))*100)/100;save()},'main')))}),form('เพิ่มเป้าหมาย',[field('name','ชื่อเป้าหมาย'),field('target','จำนวนเงินเป้าหมาย','number')],v=>{S.goals.push({name:v.name,target:+v.target,saved:0})})],
+'ผ่อนชำระ':()=>{
+const ed=S.loans.includes(editLoan)?editLoan:null;
+const f=form(ed?'แก้ไขรายการผ่อน':'เพิ่มรายการผ่อน',[field('name','ชื่อ เช่น ผ่อนบ้าน'),field('per','ค่างวดต่อเดือน','number'),h('input',{name:'n',type:'number',min:1,max:480,required:true,placeholder:'จำนวนงวดทั้งหมด'}),h('input',{name:'paid',type:'number',min:0,max:480,placeholder:'จ่ายแล้วกี่งวด'}),select('cat',C.out.map(c=>[c,'หมวด: '+c])),ed?btn('ยกเลิก',()=>{editLoan=null;render()}):''],v=>{const x={cat:v.cat,name:v.name,per:+v.per,n:+v.n,paid:Math.min(+v.paid,+v.n)};if(ed){if(x.paid<ed.paid)S.tx=S.tx.filter(t=>!(ed.id&&t.loan===ed.id&&t.k>x.paid));Object.assign(ed,x)}else S.loans.push(x);editLoan=null});
+if(ed)fillForm(f,ed);
+return[...S.loans.map((l,i)=>card(row(h('h2',{},l.name),acts(editBtn(()=>{editLoan=l}),del(S.loans,i))),row('จ่ายแล้ว '+money(Math.round(l.per*l.paid*100)/100),'จาก '+money(Math.round(l.per*l.n*100)/100)),bar(l.paid/l.n*100),row('ผ่อนแล้ว '+l.paid+'/'+l.n+' งวด','งวดละ '+money(l.per)),h('div',{className:'pills'},Array.from({length:l.n},(_,k)=>btn(k+1,()=>pay(l,k),k<l.paid?'paid':''))))),f]},
+'เป้าหมาย':()=>{
+const ed=S.goals.includes(editGoal)?editGoal:null;
+const f=form(ed?'แก้ไขเป้าหมาย':'เพิ่มเป้าหมาย',[field('name','ชื่อเป้าหมาย'),field('target','จำนวนเงินเป้าหมาย','number'),ed?[h('label',{},h('small',{},'ออมแล้ว'),h('input',{name:'saved',type:'number',min:0,step:'0.01',style:'width:100%'})),btn('ยกเลิก',()=>{editGoal=null;render()})]:[]].flat(),v=>{if(ed)Object.assign(ed,{name:v.name,target:+v.target,saved:+v.saved});else S.goals.push({name:v.name,target:+v.target,saved:0});editGoal=null});
+if(ed)fillForm(f,ed);
+return[...S.goals.map((g,i)=>{const add=h('input',{type:'number',step:'0.01',placeholder:'ออมเพิ่ม',ariaLabel:'ออมเพิ่ม'});return card(row(h('h2',{},g.name),acts(editBtn(()=>{editGoal=g}),del(S.goals,i))),row('ออมแล้ว '+money(g.saved),'เป้า '+money(g.target)),bar(g.saved/g.target*100),row(add,btn('บันทึก',()=>{g.saved=Math.round((g.saved+Number(add.value))*100)/100;save()},'main')))}),f]},
 'วิเคราะห์หุ้น':()=>{
 const F=[['p','ราคาหุ้น (บาท)'],['e','กำไรต่อหุ้น EPS ย้อนหลัง 1 ปี'],['b','มูลค่าทางบัญชีต่อหุ้น BVPS'],['v','เงินปันผลต่อหุ้นต่อปี'],['g','กำไรโตต่อปี (%)'],['de','หนี้สินต่อทุน D/E (เท่า)'],['t','ราคาที่อยากซื้อ (ไว้ติดตาม)']];
 const result=h('div',{className:'card'},h('small',{},'กรอกตัวเลขแล้วกดคำนวณ ช่องที่ไม่มีข้อมูลเว้นว่างได้'));
@@ -209,12 +224,12 @@ if(![x.tx,x.loans,x.goals,x.stocks].every(Array.isArray)||!x.budget||!x.tx.every
 if(!sure){sure=true;msg.textContent='ข้อมูลปัจจุบันจะถูกแทนที่ กดกู้คืนอีกครั้งเพื่อยืนยัน';return}
 for(const k in S)S[k]=x[k];editing=null;pick='';save()}catch(e){msg.textContent='ข้อมูลสำรองไม่ถูกต้อง'}}),msg)}
 function render(){
-const names=Object.keys(PAGES),GROUPS={'💰\nเงิน':['ภาพรวม','สรุปรายงาน','งบประมาณ'],'🎯\nหนี้/ออม':['ผ่อนชำระ','เป้าหมาย'],'📈\nหุ้น':['วิเคราะห์หุ้น'],'🧰\nเครื่องมือ':['หนี้ ต้นทุน ภาษี','ความรู้การเงิน',...(PAGES['ออนไลน์']?['ออนไลน์']:[])]};
+const names=Object.keys(PAGES),GROUPS={'💰\nเงิน':['ภาพรวม','สรุปรายงาน','งบประมาณ'],'🎯\nหนี้/ออม':['ผ่อนชำระ','เป้าหมาย'],'📈\nหุ้น':['วิเคราะห์หุ้น'],'🧰\nเครื่องมือ':['หนี้ ต้นทุน ภาษี','ความรู้การเงิน',...(PAGES['ออนไลน์']?['ออนไลน์']:[]),'ตั้งค่า']};
 const subs=Object.values(GROUPS).find(l=>l.includes(names[tab]))||[];
+const LABEL={'หนี้ ต้นทุน ภาษี':'คำนวณ','ความรู้การเงิน':'ความรู้','ตั้งค่า':'⚙️ ตั้งค่า'};
 const go=n=>()=>{tab=names.indexOf(n);render()};
 document.getElementById('nav').replaceChildren(...Object.entries(GROUPS).map(([g,l])=>btn(g,go(l[0]),l===subs?'on':'')));
-document.getElementById('page').replaceChildren(...(subs.length>1?[h('div',{className:'subs'},subs.map(n=>btn(n,go(n),names[tab]===n?'on':'')))]:[]),...PAGES[names[tab]](),names[tab]==='ตั้งค่า'?btn('‹ กลับหน้าหลัก',go('ภาพรวม')):btn('⚙️ ตั้งค่า',go('ตั้งค่า')));
-scrollTo(0,names[tab]==='ตั้งค่า'?0:scrollY);
+document.getElementById('page').replaceChildren(...(subs.length>1?[h('div',{className:'subs'},subs.map(n=>btn(LABEL[n]||n,go(n),names[tab]===n?'on':'')))]:[]),...PAGES[names[tab]]());
 }
 function remember(f,key){
 const saved=load(key,{}),els=[...f.querySelectorAll('input,select')];
