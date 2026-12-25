@@ -138,7 +138,7 @@ const f=h('form',{},h('h2',{},'วิเคราะห์หุ้น'),h('inpu
 const analyze=x=>{const{p,e,b,v,g,de}=x,pe=e>0?p/e:null;
 const base=x.oe??e,r=(x.r??10)/100,tg=(x.tg??3)/100,mos=(x.mos??30)/100;
 let iv=null;
-if(base>0&&g!==null&&r>tg){let c=base,pv=0;for(let y=1;y<=10;y++){c*=1+g/100;pv+=c/(1+r)**y}iv=pv+c*(1+tg)/(r-tg)/(1+r)**10}
+if(base>0&&g!==null&&r>tg){let c=base,pv=0;for(let y=1;y<=10;y++){c*=1+Math.min(g,15)/100;pv+=c/(1+r)**y}iv=pv+c*(1+tg)/(r-tg)/(1+r)**10}
 const line=(name,formula,val,unit,rule,ok)=>row([name,h('small',{},formula+' · เกณฑ์ '+rule)],val===null?'คำนวณไม่ได้':val.toFixed(2)+unit+(ok(val)?' ✅':' ⚠️'));
 result.replaceChildren(h('h2',{},'ผลการคำนวณ'),
 line('P/E','ราคา ÷ EPS',pe,' เท่า','ไม่เกิน 15',n=>n<=15),
@@ -149,6 +149,7 @@ line('PEG','P/E ÷ %การเติบโต',pe&&g>0?pe/g:null,'','ไม่
 line('D/E','ตามที่กรอก',de,' เท่า','ไม่เกิน 2',n=>n>=0&&n<=2),
 line('ราคา Graham','√(22.5 × EPS × BVPS)',e>0&&b>0?Math.sqrt(22.5*e*b):null,' บาท','ไม่ต่ำกว่าราคาหุ้น',n=>n>=p),
 line('IV แบบบัฟเฟตต์','คิดลดกำไรของเจ้าของ 10 ปี + มูลค่าหลังจากนั้น',iv,' บาท','ราคาหุ้นต้องไม่เกินราคาควรซื้อ',n=>p<=n*(1-mos)),
+iv!==null&&g>15?h('small',{},'⚠️ กรอกกำไรโต '+g+'% ต่อปี สูงผิดปกติ IV จึงคิดแค่ 15% (PEG ยังใช้ค่าที่กรอก) ควรเช็กว่ามีกำไรพิเศษหรือปีฐานต่ำหรือไม่'):'',
 iv===null?h('small',{},'คำนวณ IV ต้องมี EPS หรือกำไรของเจ้าของ (มากกว่า 0) และกำไรโตต่อปี โดยผลตอบแทนที่ต้องการต้องมากกว่าโตระยะยาว'):row('ราคาควรซื้อ (หักส่วนเผื่อ '+Math.round(mos*100)+'%)',money(iv*(1-mos))),
 h('small',{},'เกณฑ์เป็นเพียงหลักคร่าวๆ แต่ละอุตสาหกรรมต่างกัน ไม่ใช่คำแนะนำซื้อขาย'));
 const n=(k)=>result.textContent.split(k).length-1,ok=n('✅');result.prepend(h('h2',{},x.sym+': ผ่าน '+ok+' จาก '+(ok+n('⚠'))+' เกณฑ์ที่คำนวณได้'))};
