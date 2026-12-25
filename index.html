@@ -134,10 +134,14 @@ const f=form(ed?'แก้ไขเป้าหมาย':'เพิ่มเป
 if(ed)fillForm(f,ed);
 return[...S.goals.map((g,i)=>{const add=h('input',{type:'number',step:'0.01',placeholder:'ออมเพิ่ม',ariaLabel:'ออมเพิ่ม'});return card(row(h('h2',{},g.name),acts(editBtn(()=>{editGoal=g}),del(S.goals,i))),row('ออมแล้ว '+money(g.saved),'เป้า '+money(g.target)),bar(g.saved/g.target*100),row(add,btn('บันทึก',()=>{g.saved=Math.round((g.saved+Number(add.value))*100)/100;save()},'main')))}),f]},
 'วิเคราะห์หุ้น':()=>{
-const F=[['p','ราคาหุ้น (บาท)'],['e','กำไรต่อหุ้น EPS ย้อนหลัง 1 ปี'],['b','มูลค่าทางบัญชีต่อหุ้น BVPS'],['v','เงินปันผลต่อหุ้นต่อปี'],['g','กำไรโตต่อปี (%)'],['de','หนี้สินต่อทุน D/E (เท่า)'],['q','จำนวนหุ้นที่ถือ'],['t','ราคาที่อยากซื้อ (ไว้ติดตาม)']];
+const F=[['p','ราคาหุ้น (บาท)'],['e','กำไรต่อหุ้น EPS ย้อนหลัง 1 ปี'],['b','มูลค่าทางบัญชีต่อหุ้น BVPS'],['v','เงินปันผลต่อหุ้นต่อปี'],['g','กำไรโตต่อปี (%)'],['de','หนี้สินต่อทุน D/E (เท่า)'],['q','จำนวนหุ้นที่ถือ'],['t','ราคาที่อยากซื้อ (ไว้ติดตาม)'],
+['oe','IV: กำไรของเจ้าของต่อหุ้น (เว้นว่าง = ใช้ EPS)'],['r','IV: ผลตอบแทนที่ต้องการ % (เว้นว่าง = 10)'],['tg','IV: โตระยะยาวหลังปีที่ 10 % (เว้นว่าง = 3)'],['mos','IV: ส่วนเผื่อความปลอดภัย % (เว้นว่าง = 30)']];
 const result=h('div',{className:'card'},h('small',{},'กรอกตัวเลขแล้วกดคำนวณ ช่องที่ไม่มีข้อมูลเว้นว่างได้'));
 const f=h('form',{},h('h2',{},'วิเคราะห์หุ้น'),h('input',{name:'sym',required:true,maxLength:12,placeholder:'ชื่อหุ้น เช่น PTT',ariaLabel:'ชื่อหุ้น'}),F.map(([name,label])=>h('label',{},h('small',{},label),h('input',{name,type:'number',step:'any',required:name==='p',min:name==='p'?'0.01':'',style:'width:100%'}))),h('button',{className:'main'},'คำนวณ'));
 const analyze=x=>{const{p,e,b,v,g,de}=x,pe=e>0?p/e:null;
+const base=x.oe??e,r=(x.r??10)/100,tg=(x.tg??3)/100,mos=(x.mos??30)/100;
+let iv=null;
+if(base>0&&g!==null&&r>tg){let c=base,pv=0;for(let y=1;y<=10;y++){c*=1+g/100;pv+=c/(1+r)**y}iv=pv+c*(1+tg)/(r-tg)/(1+r)**10}
 const line=(name,formula,val,unit,rule,ok)=>row([name,h('small',{},formula+' · เกณฑ์ '+rule)],val===null?'คำนวณไม่ได้':val.toFixed(2)+unit+(ok(val)?' ✅':' ⚠️'));
 result.replaceChildren(h('h2',{},'ผลการคำนวณ'),
 line('P/E','ราคา ÷ EPS',pe,' เท่า','ไม่เกิน 15',n=>n<=15),
@@ -147,6 +151,8 @@ line('อัตราปันผล','ปันผล ÷ ราคา',v!==null
 line('PEG','P/E ÷ %การเติบโต',pe&&g>0?pe/g:null,'','ไม่เกิน 1',n=>n<=1),
 line('D/E','ตามที่กรอก',de,' เท่า','ไม่เกิน 2',n=>n>=0&&n<=2),
 line('ราคา Graham','√(22.5 × EPS × BVPS)',e>0&&b>0?Math.sqrt(22.5*e*b):null,' บาท','ไม่ต่ำกว่าราคาหุ้น',n=>n>=p),
+line('IV แบบบัฟเฟตต์','คิดลดกำไรของเจ้าของ 10 ปี + มูลค่าหลังจากนั้น',iv,' บาท','ราคาหุ้นต้องไม่เกินราคาควรซื้อ',n=>p<=n*(1-mos)),
+iv===null?h('small',{},'คำนวณ IV ต้องมี EPS หรือกำไรของเจ้าของ (มากกว่า 0) และกำไรโตต่อปี โดยผลตอบแทนที่ต้องการต้องมากกว่าโตระยะยาว'):row('ราคาควรซื้อ (หักส่วนเผื่อ '+Math.round(mos*100)+'%)',money(iv*(1-mos))),
 h('small',{},'เกณฑ์เป็นเพียงหลักคร่าวๆ แต่ละอุตสาหกรรมต่างกัน ไม่ใช่คำแนะนำซื้อขาย'));
 const n=(k)=>result.textContent.split(k).length-1,ok=n('✅');result.prepend(h('h2',{},x.sym+': ผ่าน '+ok+' จาก '+(ok+n('⚠'))+' เกณฑ์ที่คำนวณได้'))};
 f.onsubmit=ev=>{ev.preventDefault();const x={};for(const[k,v]of new FormData(f))x[k]=k==='sym'?v.trim().toUpperCase():v===''?null:+v;const i=S.stocks.findIndex(s=>s.sym===x.sym),old=S.stocks[i],d=iso();x.hist=[...(old?old.hist||[{d:'ก่อนหน้า',p:old.p}]:[]).filter(r=>r.d!==d),{d,p:x.p}].slice(-60);if(i<0)S.stocks.push(x);else S.stocks[i]=x;pick=x.sym;save()};
