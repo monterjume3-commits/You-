@@ -78,13 +78,18 @@ function stockPrices(){
   try{const u=new URL(url.value.trim());u.searchParams.set('symbols',S.stocks.map(s=>s.sym).join(','));
    const r=await(await fetch(u)).json();if(r.error)throw new Error(r.error);
    const d=iso(),miss=[];
-   S.stocks.forEach(s=>{const p=r.prices[s.sym];if(!p){miss.push(s.sym);return}s.hist=[...(s.hist||[{d:'ก่อนหน้า',p:s.p}]).filter(x=>x.d!==d),{d,p}].slice(-60);s.p=p});
+   S.stocks.forEach(s=>{const p=r.prices[s.sym];if(!p){miss.push(s.sym);return}s.hist=[...(s.hist||[{d:'ก่อนหน้า',p:s.p}]).filter(x=>x.d!==d),{d,p}].slice(-60);s.p=p;const i=r.info?.[s.sym];if(i){if(i.div>0)s.v=i.div;s.h52=i.high;s.l52=i.low;s.closes=i.closes}});
    save();alert(miss.length?'ไม่พบราคา: '+miss.join(', '):'อัปเดตราคาแล้ว')}
   catch(e){st.textContent='ดึงราคาไม่สำเร็จ: '+e.message}
   b.disabled=false},'main');
  return card(h('h2',{},'ราคาจาก Google Sheets'),url,b,st)}
 const stockPage=PAGES['วิเคราะห์หุ้น'];
-PAGES['วิเคราะห์หุ้น']=()=>[stockPrices(),...stockPage()];
+function priceChart(s){
+ const c=s.closes.map(Number),lo=Math.min(...c),hi=Math.max(...c);
+ const pts=c.map((v,i)=>(i/(c.length-1)*300).toFixed(1)+','+(95-(v-lo)/((hi-lo)||1)*90).toFixed(1)).join(' ');
+ const g=h('div',{});g.innerHTML='<svg viewBox="0 0 300 100" style="width:100%" role="img" aria-label="กราฟราคา 1 ปี"><polyline fill="none" stroke="#ff805c" stroke-width="2" points="'+pts+'"/></svg>';
+ return card(h('h2',{},s.sym+' ย้อนหลัง 1 ปี'),g,row('สูง/ต่ำ 52 สัปดาห์',s.h52+' / '+s.l52),row('ปันผลรวม 1 ปี',s.v?money(s.v):'ไม่มีข้อมูล'))}
+PAGES['วิเคราะห์หุ้น']=()=>[stockPrices(),...stockPage(),...S.stocks.filter(s=>s.closes?.length>1).map(priceChart)];
 
 PAGES['ออนไลน์']=()=>[account(),reminders(),slip(),ai(),fx()];
 const home=PAGES['ภาพรวม'];
