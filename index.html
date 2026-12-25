@@ -49,6 +49,7 @@ small{color:var(--mute);display:block}
 .sum .row{flex-direction:row;justify-content:space-between;font-size:15px}
 .dot{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px}
 /* fix-overflow */.subs{flex-wrap:wrap}#page{grid-template-columns:minmax(0,1fr)}.card>input,.card>select{max-width:100%}
+/* pretty-v1 */.row:has(+.months) button{width:44px;height:44px;padding:0;flex:none}.row:has(+.months)>div:first-child{flex:none}.row:has(+.months)>div:last-child{flex:1}.row:has(+.months)>div:last-child>div{display:flex;align-items:center;justify-content:space-between;font-weight:600;font-size:17px}.row:has(+.months)>div:last-child>div::before{content:""}.card>.months{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin-top:8px}.card>.months button{padding:8px 0;font-size:13px}.subs:has(:nth-child(5)){display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}.subs:has(:nth-child(5)) button{grid-column:span 2;padding:8px 2px}.subs:has(:nth-child(5)) button:nth-child(n+4){grid-column:span 3}
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
