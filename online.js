@@ -70,7 +70,7 @@ function fx(){
  return card(h('h2',{},'อัตราแลกเปลี่ยน'),btn('ดูอัตราล่าสุด',load),out)}
 
 function stockPrices(){
- const url=h('input',{type:'url',value:get('stockUrl')||'',placeholder:'ลิงก์ /exec?token=รหัสลับ',ariaLabel:'ลิงก์สคริปต์ Google Sheets',style:'width:100%'}),st=h('small',{},'');
+ const url=h('input',{type:'url',value:(get('stockUrl')||cfg.stockUrl)||'',placeholder:'ลิงก์ /exec?token=รหัสลับ',ariaLabel:'ลิงก์สคริปต์ Google Sheets',style:'width:100%'}),st=h('small',{},'');
  url.onchange=()=>put('stockUrl',url.value.trim());
  const b=btn('อัปเดตราคา',async()=>{
   if(!url.value||!S.stocks.length){st.textContent=url.value?'บันทึกหุ้นอย่างน้อยหนึ่งตัวก่อน':'ใส่ลิงก์สคริปต์ก่อน';return}
@@ -95,6 +95,6 @@ PAGES['ออนไลน์']=()=>[account(),reminders(),slip(),ai(),fx()];
 const home=PAGES['ภาพรวม'];
 PAGES['ภาพรวม']=()=>{const a=alerts();return[...(a.length?[card(h('h2',{},'ต้องดูแล'),a.map(x=>h('div',{},x)))]:[]),...home()]};
 render();notify();
-if(get('stockUrl')&&S.stocks.length&&navigator.onLine)setTimeout(()=>{const q=stockPrices().querySelector('button');q.dataset.quiet=1;q.click()});
+if((get('stockUrl')||cfg.stockUrl)&&S.stocks.length&&navigator.onLine)setTimeout(()=>{const q=stockPrices().querySelector('button');q.dataset.quiet=1;q.click()});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
