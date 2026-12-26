@@ -6,7 +6,7 @@ PAGES['รายการทั้งหมด']=()=>{
  const find=()=>S.tx.filter(t=>(!kind||t.type===kind)&&(!ym||t.d.startsWith(ym))&&(!q||[t.cat,t.name,t.d,t.amt].join(' ').toLowerCase().includes(q.toLowerCase()))).sort((a,b)=>b.d.localeCompare(a.d));
  const day=d=>new Date(d+'T00:00').toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'});
  const stat=(label,v,c)=>h('div',{className:'stat '+c},h('small',{},label),h('b',{},v.toLocaleString('th-TH',{maximumFractionDigits:2})));
- const item=t=>{const[icon,...name]=t.cat.split(' ');return h('div',{className:'tx'},h('span',{className:'ico'},icon),
+ const item=t=>{const[icon,...name]=t.cat.split(' ');return h('div',{className:'tx'},h('span',{className:'ico',style:'background:'+color(t.cat)+'40;border:2px solid '+color(t.cat)},icon),
   h('div',{className:'info'},h('b',{},t.name||name.join(' ')),h('small',{},day(t.d))),
   h('div',{className:'end'},h('b',{className:t.type},(t.type==='in'?'+':'−')+money(t.amt)),acts(btn('แก้ไข',()=>{editing=t;tab=0;render();scrollTo(0,0)}),del(S.tx,S.tx.indexOf(t)))))};
  const draw=()=>{const a=find(),inc=sum(a.filter(t=>t.type==='in')),exp=sum(a.filter(t=>t.type==='out'));

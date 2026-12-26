@@ -78,6 +78,7 @@ small{color:var(--mute);display:block}
 .taxform .stats{margin:10px 0}.taxform .stat small{font-size:12px}
 .taxform .tip{background:var(--bg);border-radius:16px;padding:10px 14px;margin:10px 0}
 .split{height:16px;background:var(--ok);border-radius:9px;overflow:hidden}.split i{display:block;height:100%;background:#ff805c}
+.catchips{display:flex;flex-wrap:wrap;gap:6px}.catchips button{border-width:2px;padding:5px 11px;font-size:13px}
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
@@ -85,13 +86,18 @@ small{color:var(--mute);display:block}
 <body>
 <main><nav id="nav"></nav><div id="page"></div></main>
 <script>
-const C={out:['🍜 อาหาร','🚕 เดินทาง','🏠 บ้าน','💡 สาธารณูปโภค','🛍️ ช้อปปิ้ง','🐷 ลงทุน','📦 อื่นๆ'],in:['💼 เงินเดือน','✨ รายได้เสริม','📦 อื่นๆ']};
+const C={out:['🍜 อาหาร','🚕 เดินทาง','🏠 บ้าน','💡 สาธารณูปโภค','🛍️ ช้อปปิ้ง','🐷 ลงทุน','📦 อื่นๆ'],in:['💼 เงินเดือน','✨ รายได้เสริม','🎁 โบนัส','🛒 ค้าขาย','🏘️ ค่าเช่า','🏦 ดอกเบี้ย/ปันผล','🤝 ยืม/คืน/โอน','📦 อื่นๆ']};
+// สีประจำประเภท: ประเภทที่พิมพ์เองได้สีตามชื่อ จึงคงเดิมทุกครั้ง
+const CATCOL={'🍜 อาหาร':'#ff805c','🚕 เดินทาง':'#f2b233','🏠 บ้าน':'#a99be0','💡 สาธารณูปโภค':'#f2d45c','🛍️ ช้อปปิ้ง':'#e58ac0','🐷 ลงทุน':'#4fae7a','📦 อื่นๆ':'#b8b2bd','💼 เงินเดือน':'#4a90d9','✨ รายได้เสริม':'#9cc9a0','🎁 โบนัส':'#e8657a','🛒 ค้าขาย':'#f29b4b','🏘️ ค่าเช่า':'#8b6fd6','🏦 ดอกเบี้ย/ปันผล':'#2fa7a0','🤝 ยืม/คืน/โอน':'#8d99ae'};
+const EXTRA=['#d35db3','#5b7bd5','#7bb33a','#c9723f','#3bb4d8','#b04a5a','#9a8c2f','#6a5acd'];
+const color=c=>CATCOL[c]||EXTRA[[...c].reduce((a,x)=>(a*31+x.codePointAt(0))%9973,0)%EXTRA.length];
+const addCat=(type,c)=>{if(C[type]&&!C[type].includes(c))C[type].splice(-1,0,c)};
 const COL=['#a99be0','#ff805c','#9cc9a0','#f2d45c','#e3bbdc','#72c4d9','#b8b2bd'];
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
 const iso=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const S={tx:load('tx',[]),budget:load('budget',{}),loans:load('loans',[]),goals:load('goals',[]),stocks:load('stocks',[]),assets:load('assets',[]),recur:load('recur',[]),worth:load('worth',{}),nw:load('nw',[])};
 const OLD={'อาหาร':0,'เดินทาง':1,'ที่พักและบิล':2,'ช้อปปิ้ง':4};
-S.tx.forEach(t=>{t.d=t.d||iso();const list=C[t.type];if(!list.includes(t.cat))t.cat=(t.type==='out'?list[OLD[t.cat]]:list.find(c=>c.endsWith(t.cat)))||list.at(-1)});
+S.tx.forEach(t=>{t.d=t.d||iso();const list=C[t.type];if(String(t.cat).startsWith('🏷️ '))addCat(t.type,t.cat);if(!list.includes(t.cat))t.cat=(t.type==='out'?list[OLD[t.cat]]:list.find(c=>c.endsWith(t.cat)))||list.at(-1)});
 let editing=null,editLoan=null,editGoal=null,allStocks=false,marked=null,pick='',tab=0,year=+iso().slice(0,4),month=+iso().slice(5,7);
 const money=n=>n.toLocaleString('th-TH',{maximumFractionDigits:2})+' บาท';
 const sum=a=>a.reduce((s,t)=>s+Math.round(t.amt*100),0)/100;
@@ -136,17 +142,23 @@ const lineChart=(pts,refs=[],label='กราฟ')=>{
 
 const PAGES={
 'ภาพรวม':()=>{
-const type=select('type',[['out','รายจ่าย'],['in','รายรับ']]),cat=select('cat',[]);
-const fill=()=>cat.replaceChildren(...C[type.value].map(c=>h('option',{},c)));type.onchange=fill;fill();
+const type=select('type',[['out','รายจ่าย'],['in','รายรับ']]);
+const cat=h('input',{type:'hidden',name:'cat'}),chips=h('div',{className:'catchips'});
+const own=h('input',{name:'newcat',maxLength:20,placeholder:'✏️ หรือพิมพ์ประเภทใหม่เอง',ariaLabel:'ประเภทใหม่'});
+const name=h('input',{name:'name',maxLength:40,placeholder:'ชื่อรายการ (ไม่บังคับ)',ariaLabel:'ชื่อรายการ'});
+const paint=()=>chips.replaceChildren(...C[type.value].map(c=>{const on=c===cat.value&&!own.value.trim(),b=btn('',()=>{cat.value=c;own.value='';paint()});b.append(h('i',{className:'dot',style:'background:'+color(c)}),c);b.style.borderColor=color(c);if(on){b.style.background=color(c)+'40';b.style.fontWeight=600}return b}));
+const fill=()=>{cat.value=C[type.value][0];paint()};type.onchange=fill;own.oninput=paint;fill();
 const d=field('d','วันที่','date');d.value=iso();
 const amt=field('amt','จำนวนเงิน','number'),ed=S.tx.includes(editing)?editing:null;
-if(ed){type.value=ed.type;fill();cat.value=ed.cat;amt.value=ed.amt;d.value=ed.d}
-return[totals(S.tx),form(ed?'แก้ไขรายการ':'เพิ่มรายการ',[type,amt,cat,d,ed?btn('ยกเลิก',()=>{editing=null;render()}):''],v=>{const x={...v,amt:+v.amt};if(ed)Object.assign(ed,x);else S.tx.unshift(x);editing=null}),card(h('h2',{},'รายการล่าสุด'),S.tx.length?S.tx.slice(0,30).map((t,i)=>row([t.cat,h('small',{},t.d)],[h('div',{className:'amt'},(t.type==='in'?'+':'−')+money(t.amt)),acts(btn('แก้ไข',()=>{editing=t;render();scrollTo(0,0)}),del(S.tx,i))])):h('small',{},'ยังไม่มีรายการ'))]},
+if(ed){type.value=ed.type;cat.value=ed.cat;amt.value=ed.amt;d.value=ed.d;name.value=ed.name||'';paint()}
+return[totals(S.tx),form(ed?'แก้ไขรายการ':'เพิ่มรายการ',[type,amt,chips,cat,own,name,d,ed?btn('ยกเลิก',()=>{editing=null;render()}):''],v=>{const{newcat,...x}=v;x.amt=+x.amt;x.name=x.name.trim();
+const t=newcat.trim();if(t){x.cat=C[x.type].find(c=>c.slice(c.indexOf(' ')+1)===t||c===t)||'🏷️ '+t;addCat(x.type,x.cat)}
+if(ed)Object.assign(ed,x);else S.tx.unshift(x);editing=null}),card(h('h2',{},'รายการล่าสุด'),S.tx.length?S.tx.slice(0,30).map((t,i)=>row([h('i',{className:'dot',style:'background:'+color(t.cat)}),t.cat,h('small',{},(t.name?t.name+' · ':'')+t.d)],[h('div',{className:'amt'},(t.type==='in'?'+':'−')+money(t.amt)),acts(btn('แก้ไข',()=>{editing=t;render();scrollTo(0,0)}),del(S.tx,i))])):h('small',{},'ยังไม่มีรายการ'))]},
 'ตั้งค่า':()=>[backup()],
 'สรุปรายงาน':()=>{
 const list=inMonth();
 const pie=(type,title)=>{const rows=list.filter(t=>t.type===type),all=sum(rows);
-const parts=C[type].map((c,i)=>({c,col:COL[i],v:sum(rows.filter(t=>t.cat===c))})).filter(p=>p.v).sort((a,b)=>b.v-a.v);
+const parts=C[type].map(c=>({c,col:color(c),v:sum(rows.filter(t=>t.cat===c))})).filter(p=>p.v).sort((a,b)=>b.v-a.v);
 let at=0;const g=parts.map(p=>p.col+' '+at+'% '+(at+=p.v/all*100)+'%').join();
 return card(h('h2',{},title),h('div',{className:'donut',style:'background:'+(all?'conic-gradient('+g+')':'var(--line)')},h('span',{},money(all))),parts.map(p=>row([h('i',{className:'dot',style:'background:'+p.col}),p.c],Math.round(p.v/all*100)+'% · '+money(p.v))))};
 return[months(),totals(list),pie('in','รายรับตามหมวดหมู่'),pie('out','รายจ่ายตามหมวดหมู่')]},
@@ -281,15 +293,16 @@ out.append(save2)};
 remember(f,'f_tax');showReal();
 // ดึงรายรับปี 2569 จากรายการที่บันทึกไว้
 const got=c=>sum(S.tx.filter(t=>t.type==='in'&&t.d.startsWith('2026')&&t.cat===c));
-const note=h('small',{}),misc=h('input',{type:'checkbox',checked:true,style:'width:auto'});
-f.children[1].after(btn('📥 ดึงรายรับปี 2569 จากแอป',()=>{const s=got(C.in[0]),side=got(C.in[1]),etc=got(C.in[2]),add=misc.checked?etc:0,o=Math.round((side+add)*100)/100;
-if(!s&&!side&&!etc){note.textContent='ยังไม่มีรายรับในปี 2569';return}
+const note=h('small',{});
+f.children[1].after(btn('📥 ดึงรายรับปี 2569 จากแอป',()=>{const rows=S.tx.filter(t=>t.type==='in'&&t.d.startsWith('2026')),pick=fn=>sum(rows.filter(t=>fn(t.cat)));
+const pay=c=>c===C.in[0]||c==='🎁 โบนัส',skip=c=>c==='🤝 ยืม/คืน/โอน';
+const s=pick(pay),o=pick(c=>!pay(c)&&!skip(c)),side=pick(c=>c===C.in[1]),no=pick(skip);
+if(!rows.length){note.textContent='ยังไม่มีรายรับในปี 2569';return}
 f.elements.salary.value=s||'';f.elements.other.value=o||'';
-// มีแต่ "อื่นๆ" ไม่รู้ประเภท จึงยังไม่หักค่าใช้จ่าย ภาษีจะได้ไม่ต่ำเกินจริง
-if(add&&!side){type.value=TYPES.length-1;showReal()}
+// ไม่มีรายได้เสริม ไม่รู้ประเภท จึงยังไม่หักค่าใช้จ่าย ภาษีจะได้ไม่ต่ำเกินจริง
+if(o&&!side){type.value=TYPES.length-1;showReal()}
 f.dispatchEvent(new Event('input'));
-note.textContent='เงินเดือน '+money(s)+' · รายได้เสริม '+money(side)+' · อื่นๆ '+money(etc)+(misc.checked?'':' (ไม่นับ)')+(o?' · ตรวจประเภทเงินได้อื่นก่อนคำนวณ':'')}),
-h('label',{},misc,' นับ "📦 อื่นๆ" เป็นเงินได้'),h('small',{},'เอาติ๊กออกถ้าเป็นเงินยืม เงินคืน หรือโอนจากบัญชีตัวเอง'),note);
+note.textContent='เงินเดือน+โบนัส '+money(s)+' · เงินได้อื่น '+money(o)+(no?' · ไม่นับ ยืม/คืน/โอน '+money(no):'')+(o?' · ตรวจประเภทเงินได้อื่นก่อนคำนวณ':'')}),note);
 return f}
 function costCalc(){
 const G=[['ข้อมูลหลัก',[['mat','วัตถุดิบต่อชิ้น'],['rent','ค่าเช่าต่อเดือน'],['qty','จำนวนชิ้นที่ขายได้ต่อเดือน'],['price','ราคาขายต่อชิ้น']]],
@@ -341,6 +354,7 @@ if(!sure){sure=true;msg.textContent='ข้อมูลปัจจุบัน�
 for(const k in S)S[k]=x[k]??[];editing=null;pick='';save()}catch(e){msg.textContent='ข้อมูลสำรองไม่ถูกต้อง'}}),msg)}
 const ledger=()=>Math.round(S.tx.reduce((a,t)=>a+(t.type==='in'?t.amt:-t.amt),0)*100)/100;
 function render(){
+S.tx.forEach(t=>{if(String(t.cat).startsWith('🏷️ '))addCat(t.type,t.cat)});
 if(typeof S.worth.cash==='number'&&typeof S.worth.base!=='number'){S.worth.base=ledger();try{localStorage.setItem('worth',JSON.stringify(S.worth))}catch(e){}}
 const names=Object.keys(PAGES),GROUPS={'💰\nเงิน':['ภาพรวม','รายการทั้งหมด','สรุปรายงาน'].filter(n=>PAGES[n]),'🎯\nหนี้/ออม':['ผ่อนชำระ','เป้าหมาย'],'📈\nลงทุน':['ความมั่งคั่ง','วิเคราะห์หุ้น','ทองและดอลลาร์'].filter(n=>PAGES[n]),'🧰\nเครื่องมือ':['หนี้ ต้นทุน ภาษี','ความรู้การเงิน',...(PAGES['ออนไลน์']?['ออนไลน์']:[]),'ตั้งค่า']};
 const subs=Object.values(GROUPS).find(l=>l.includes(names[tab]))||[];
