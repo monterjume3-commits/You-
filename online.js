@@ -100,8 +100,31 @@ function priceChart(s){
  return card(h('h2',{},'📈 กราฟ '+s.sym),box,
   gain===null?h('small',{},'ใส่ต้นทุนเฉลี่ยและจำนวนหุ้นด้านล่าง แล้วกดคำนวณ เพื่อดูกำไรขาดทุน'):row((gain>0?'🟢 กำไร':gain<0?'🔴 ขาดทุน':'เท่าทุน')+' '+Math.abs((s.p-s.c)/s.c*100).toFixed(2)+'%',(gain>0?'+':'')+money(Math.round(gain*100)/100)),
   s.h52?row('สูง/ต่ำ 52 สัปดาห์',s.h52+' / '+s.l52):'',s.v?row('ปันผลรวม 1 ปี',money(s.v)):'',s.asof?h('small',{},'งบการเงินรอบ '+s.asof):'')}
+// สัญญาณเทคนิคจากราคาปิดรายวัน
+const sma=(a,n)=>a.length<n?null:a.slice(-n).reduce((x,y)=>x+y,0)/n;
+// EMA เริ่มจากค่าเฉลี่ย n ตัวแรก
+const ema=(a,n)=>{if(a.length<n)return[];const out=[a.slice(0,n).reduce((x,y)=>x+y,0)/n];for(const v of a.slice(n))out.push(out.at(-1)+(v-out.at(-1))*2/(n+1));return out};
+// RSI แบบ Wilder
+function rsi(a,n=14){if(a.length<=n)return null;let up=0,down=0;
+ for(let i=1;i<a.length;i++){const d=a[i]-a[i-1],g=Math.max(d,0),l=Math.max(-d,0);
+  if(i<=n){up+=g/n;down+=l/n}else{up=(up*(n-1)+g)/n;down=(down*(n-1)+l)/n}}
+ return down?100-100/(1+up/down):up?100:50}
+function macd(a){const fast=ema(a,12),slow=ema(a,26),line=slow.map((v,i)=>fast[i+14]-v),sig=ema(line,9);
+ return sig.length?{line:line.at(-1),sig:sig.at(-1)}:null}
+function technical(s){
+ const c=(s.closes||[]).map(Number);
+ // ข้อมูลเก่าแบบรายสัปดาห์ (ไม่มีวันที่) ใช้คำนวณไม่ได้
+ if(!c.length||s.dates?.length!==c.length)return card(h('h2',{},'📊 สัญญาณเทคนิค'),h('small',{},'ยังไม่มีราคารายวัน กดอัปเดตราคาด้านบน'));
+ const last=c.at(-1),s50=sma(c,50),s200=sma(c,200),r=rsi(c),m=macd(c);
+ const line=(name,note,text)=>row([name,h('small',{},note)],text);
+ const avg=(n,v)=>line('SMA '+n,'ค่าเฉลี่ย '+n+' วันทำการ',v===null?'ข้อมูลไม่พอ':v.toFixed(2)+(last>v?' 🟢 ราคาอยู่เหนือ':last<v?' 🔴 ราคาอยู่ต่ำกว่า':' เท่าราคา'));
+ return card(h('h2',{},'📊 สัญญาณเทคนิค '+s.sym),avg(50,s50),avg(200,s200),
+  s50===null||s200===null?'':line('แนวโน้ม','SMA 50 เทียบ SMA 200',s50>s200?'🟢 ขาขึ้น':s50<s200?'🔴 ขาลง':'ทรงตัว'),
+  line('RSI 14','เกิน 70 ซื้อมาก · ต่ำกว่า 30 ขายมาก',r===null?'ข้อมูลไม่พอ':r.toFixed(1)+(r>70?' 🔴 ซื้อมาก':r<30?' 🟢 ขายมาก':' ปกติ')),
+  line('MACD (12,26,9)',m?'MACD '+m.line.toFixed(2)+' · Signal '+m.sig.toFixed(2):'',!m?'ข้อมูลไม่พอ':m.line>m.sig?'🟢 เหนือ Signal':m.line<m.sig?'🔴 ต่ำกว่า Signal':'เท่ากัน'),
+  h('small',{},'คำนวณจากราคาปิดถึง '+thDate(s.dates.at(-1))+' เป็นสัญญาณคร่าวๆ ไม่ใช่คำแนะนำซื้อขาย'))}
 PAGES['วิเคราะห์หุ้น']=()=>{const[saved,...rest]=stockPage(),s=S.stocks.find(x=>x.sym===pick)||S.stocks.find(x=>x.closes?.length>1);
- return[stockPrices(),saved,...(s?[priceChart(s)]:[]),...rest]};
+ return[stockPrices(),saved,...(s?[priceChart(s),technical(s)]:[]),...rest]};
 
 PAGES['ออนไลน์']=()=>(sb?[account(),reminders(),slip(),ai(),fx()]:[reminders(),slip(),fx(),account()]).map(c=>(c.classList.add('tool'),c));
 const home=PAGES['ภาพรวม'];

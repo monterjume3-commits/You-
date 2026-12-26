@@ -169,6 +169,9 @@ line('ROE โดยประมาณ','EPS ÷ BVPS',e!==null&&b>0?e/b*100:null,
 line('อัตราปันผล','ปันผล ÷ ราคา',v!==null?v/p*100:null,'%','3% ขึ้นไป',n=>n>=3),
 line('PEG','P/E ÷ %การเติบโต',pe&&g>0?pe/g:null,'','ไม่เกิน 1',n=>n<=1),
 line('D/E','ตามที่กรอก',de,' เท่า','ไม่เกิน 2',n=>n>=0&&n<=2),
+row(['Earnings Yield',h('small',{},'EPS ÷ ราคา · ด้านกลับของ P/E จึงไม่นับเป็นเกณฑ์')],e===null?'คำนวณไม่ได้':(e/p*100).toFixed(2)+'%'),
+line('Payout Ratio','ปันผล ÷ EPS',e>0&&v!==null?v/e*100:null,'%','ไม่เกิน 70%',n=>n<=70),
+line('ราคาจากปันผล (DDM)','ปันผล × (1+โต) ÷ (ผลตอบแทนที่ต้องการ − โต)',v>0&&r>tg?v*(1+tg)/(r-tg):null,' บาท','ไม่ต่ำกว่าราคาหุ้น',n=>n>=p),
 line('ราคา Graham','√(22.5 × EPS × BVPS)',e>0&&b>0?Math.sqrt(22.5*e*b):null,' บาท','ไม่ต่ำกว่าราคาหุ้น',n=>n>=p),
 line('IV แบบบัฟเฟตต์','คิดลดกำไรของเจ้าของ 10 ปี + มูลค่าหลังจากนั้น',iv,' บาท','ราคาหุ้นต้องไม่เกินราคาควรซื้อ',n=>p<=n*(1-mos)),
 iv!==null&&g>15?h('small',{},'⚠️ กรอกกำไรโต '+g+'% ต่อปี สูงผิดปกติ IV จึงคิดแค่ 15% (PEG ยังใช้ค่าที่กรอก) ควรเช็กว่ามีกำไรพิเศษหรือปีฐานต่ำหรือไม่'):'',
@@ -281,8 +284,8 @@ if(now===old+1)S.tx.unshift({type:'out',amt:l.per,cat:l.cat||C.out.at(-1),d:iso(
 if(now<old)S.tx=S.tx.filter(t=>!(t.loan===l.id&&t.k>now));
 l.paid=now;save()}
 function compare(){
-return card(h('h2',{},'เปรียบเทียบหุ้น'),S.stocks.map(s=>{const{p,e,b,v,g,de}=s,pe=e>0?p/e:null;
-const c=[pe===null?null:pe<=15,b>0?p/b<=1.5:null,e!=null&&b>0?e/b>=.15:null,v!=null?v/p>=.03:null,pe&&g>0?pe/g<=1:null,de!=null?de>=0&&de<=2:null,e>0&&b>0?Math.sqrt(22.5*e*b)>=p:null].filter(r=>r!==null);
+return card(h('h2',{},'เปรียบเทียบหุ้น'),S.stocks.map(s=>{const{p,e,b,v,g,de}=s,pe=e>0?p/e:null,r=(s.r??10)/100,tg=(s.tg??3)/100;
+const c=[pe===null?null:pe<=15,b>0?p/b<=1.5:null,e!=null&&b>0?e/b>=.15:null,v!=null?v/p>=.03:null,pe&&g>0?pe/g<=1:null,de!=null?de>=0&&de<=2:null,e>0&&b>0?Math.sqrt(22.5*e*b)>=p:null,e>0&&v!=null?v/e<=.7:null,v>0&&r>tg?v*(1+tg)/(r-tg)>=p:null].filter(r=>r!==null);
 return row([s.sym,h('small',{},'P/E '+(pe?pe.toFixed(1):'-')+' · ปันผล '+(v!=null?(v/p*100).toFixed(1)+'%':'-'))],'ผ่าน '+c.filter(Boolean).length+'/'+c.length)}))}
 function backup(){
 const box=h('textarea',{rows:4,ariaLabel:'ข้อมูลสำรอง',placeholder:'วางข้อมูลสำรองที่นี่เพื่อกู้คืน',style:'width:100%;margin:8px 0;font:inherit'}),msg=h('small',{});
