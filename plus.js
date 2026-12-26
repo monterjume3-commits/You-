@@ -34,6 +34,7 @@ function wealth(){
  const debt=S.loans.reduce((a,l)=>a+l.per*Math.max(0,l.n-l.paid),0);
  const net=Math.round((cash+stocks+gold+usd-debt)*100)/100;
  return{m,set,cash,stocks,gold,usd,debt,net}}
+window.wealth=wealth;
 // เก็บยอดสุทธิวันละจุด ไว้วาดกราฟย้อนหลัง
 function snapshot(w){
  if(!(w.set||S.tx.length||S.loans.length||w.stocks||w.gold||w.usd))return;

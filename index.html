@@ -70,6 +70,14 @@ small{color:var(--mute);display:block}
 .tx .ico{flex:none;width:40px;height:40px;display:grid;place-items:center;background:var(--bg);border-radius:50%;font-size:1.2rem}
 .tx .info{flex:1;min-width:0}.tx .info b{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .tx .end{text-align:right;white-space:nowrap}.tx .acts button{padding:2px 10px;font-size:12px}
+/* tax-ui */.taxform .box,.taxform details{border:1px solid var(--line);border-radius:16px;padding:10px 14px}
+.taxform details summary{cursor:pointer;font-weight:600}
+.taxform .box{display:grid;gap:6px}
+.hero{background:var(--top);color:var(--on);border-radius:20px;padding:18px;text-align:center;margin-top:6px}
+.hero span{display:block}.hero b{font-size:2rem;line-height:1.4}
+.taxform .stats{margin:10px 0}.taxform .stat small{font-size:12px}
+.taxform .tip{background:var(--bg);border-radius:16px;padding:10px 14px;margin:10px 0}
+.split{height:16px;background:var(--ok);border-radius:9px;overflow:hidden}.split i{display:block;height:100%;background:#ff805c}
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
@@ -228,7 +236,7 @@ const type=select('type',TYPES.map((t,i)=>[i,t[0]]));type.style.width='100%';
 const realBox=num('real','ค่าใช้จ่ายจริง');
 const showReal=()=>{realBox.hidden=TYPES[type.value][2]!=='real'};type.onchange=showReal;
 const out=h('div',{});
-const f=h('form',{},h('h2',{},'🧾 ภาษีเงินได้ ปีภาษี 2569'),h('small',{},'กรอกเฉพาะช่องที่มี ใส่ยอดทั้งปีที่จ่ายจริง'),
+const f=h('form',{className:'taxform'},h('h2',{},'🧾 ภาษีเงินได้ ปีภาษี 2569'),h('small',{},'กรอกเฉพาะช่องที่มี ใส่ยอดทั้งปีที่จ่ายจริง'),
 num('salary','เงินเดือนและโบนัส 40(1)'),num('other','เงินได้อื่น'),h('label',{},h('small',{},'ประเภทเงินได้อื่น'),type),realBox,
 G.map(([t,l])=>h('details',{},h('summary',{style:'cursor:pointer;font-weight:600'},t),l.map(x=>num(...x)))),
 num('wht','ภาษีหัก ณ ที่จ่ายและภาษีครึ่งปีที่จ่ายแล้ว'),h('button',{className:'main'},'คำนวณภาษี'),out);
@@ -236,17 +244,48 @@ f.onsubmit=ev=>{ev.preventDefault();
 const v=k=>Math.max(0,+f.elements[k].value||0),min=Math.min;
 const sal=v('salary'),oth=v('other'),inc=sal+oth,[,rate,mode]=TYPES[type.value];
 let exp=mode==='two'?min((sal+oth)/2,1e5):min(sal/2,1e5)+(mode==='real'?min(v('real'),oth):mode==='cap'?min(oth/2,1e5):oth*rate/100);
-let room=5e5;const retire=(x,cap)=>{const u=min(x,cap,room);room-=u;return u};
+let room=5e5;
+// เบี้ยบำนาญใช้ช่องประกันชีวิต 100,000 ที่ยังว่างได้ก่อน
+const toLife=min(v('pension'),1e5-min(v('life')+min(v('health'),25000),1e5));const retire=(x,cap)=>{const u=min(x,cap,room);room-=u;return u};
 const health=min(v('health'),25000);
-const items=[['ส่วนตัว',60000],['คู่สมรส',min(v('spouse'),1)*60000],['บุตร',Math.floor(v('child'))*30000+Math.floor(v('child2'))*60000],['ฝากครรภ์/คลอด',min(v('birth'),60000)],['บิดามารดา',min(Math.floor(v('parent')),4)*30000],['คนพิการ',Math.floor(v('disabled'))*60000],['ประกันสังคม',min(v('sso'),10500)],['ประกันชีวิตและสุขภาพ',min(v('life')+health,1e5)],['สุขภาพบิดามารดา',min(v('phealth'),15000)],['ประกันบำนาญ',retire(v('pension'),min(inc*.15,2e5))],['สำรองเลี้ยงชีพ/กบข.',retire(v('pvd'),inc*.15)],['RMF',retire(v('rmf'),inc*.3)],['กอช.',retire(v('nsf'),30000)],['Thai ESG',min(v('esg'),inc*.3,3e5)],['ดอกเบี้ยบ้าน',min(v('home'),1e5)],['พรรคการเมือง',min(v('party'),10000)]];
+const items=[['ส่วนตัว',60000],['คู่สมรส',min(v('spouse'),1)*60000],['บุตร',Math.floor(v('child'))*30000+Math.floor(v('child2'))*60000],['ฝากครรภ์/คลอด',min(v('birth'),60000)],['บิดามารดา',min(Math.floor(v('parent')),4)*30000],['คนพิการ',Math.floor(v('disabled'))*60000],['ประกันสังคม',min(v('sso'),10500)],['ประกันชีวิตและสุขภาพ',min(v('life')+health,1e5)],['สุขภาพบิดามารดา',min(v('phealth'),15000)],['บำนาญ (ใช้สิทธิ์ประกันชีวิต)',toLife],['ประกันบำนาญ',retire(v('pension')-toLife,min(inc*.15,2e5))],['สำรองเลี้ยงชีพ/กบข.',retire(v('pvd'),inc*.15)],['RMF',retire(v('rmf'),inc*.3)],['กอช.',retire(v('nsf'),30000)],['Thai ESG',min(v('esg'),inc*.3,3e5)],['ดอกเบี้ยบ้าน',min(v('home'),1e5)],['พรรคการเมือง',min(v('party'),10000)]];
 let net=Math.max(0,inc-exp-items.reduce((a,x)=>a+x[1],0));
 for(const[n,x]of[['บริจาค 2 เท่า',v('edu')*2],['บริจาคทั่วไป',v('give')]]){const u=min(x,net*.1);items.push([n,u]);net-=u}
-let tax=0,low=150000;
-for(const[top,r]of[[3e5,5],[5e5,10],[75e4,15],[1e6,20],[2e6,25],[5e6,30],[Infinity,35]]){tax+=Math.max(0,min(net,top)-low)*r/100;low=top}
+const STEPS=[[3e5,5],[5e5,10],[75e4,15],[1e6,20],[2e6,25],[5e6,30],[Infinity,35]];
+const taxOf=n=>{let t=0,low=150000;for(const[top,r]of STEPS){t+=Math.max(0,min(n,top)-low)*r/100;low=top}return t};
+let tax=taxOf(net);
 const alt=oth>1e6&&oth*.005>tax;if(alt)tax=oth*.005;
 const diff=tax-v('wht');
-out.replaceChildren(...[['เงินได้รวม',inc],['หักค่าใช้จ่าย',exp],...items.filter(x=>x[1]>0).map(([a,b])=>['ลดหย่อน: '+a,b]),['เงินได้สุทธิ',net],['ภาษีทั้งปี'+(alt?' (ขั้นต่ำ 0.5%)':''),tax],[diff>=0?'ต้องจ่ายเพิ่ม':'ขอคืนได้',Math.abs(diff)]].map(([a,b])=>row(a,money(b))))};
+const stat=(t,x)=>h('div',{className:'stat'},h('small',{},t),h('b',{},x.toLocaleString('th-TH',{maximumFractionDigits:2})));
+const lines=[['เงินได้รวม',inc],['หักค่าใช้จ่าย',exp],...items.filter(x=>x[1]>0).map(([a,b])=>['ลดหย่อน: '+a,b]),['เงินได้สุทธิ',net],['ภาษีทั้งปี'+(alt?' (ขั้นต่ำ 0.5%)':''),tax]];
+out.replaceChildren(
+ h('div',{className:'hero'},h('span',{},diff>0?'ต้องจ่ายเพิ่ม':diff<0?'ขอคืนได้':'ไม่ต้องจ่ายเพิ่ม'),h('b',{},money(Math.abs(diff)))),
+ h('div',{className:'stats'},stat('เงินได้รวม',inc),stat('เงินได้สุทธิ',net),stat('ภาษีทั้งปี',tax)),
+ h('details',{className:'box'},h('summary',{},'ดูวิธีคิด'),lines.map(([a,b])=>row(a,money(b)))));
+// เตือนช่องที่กรอกเกินเพดาน
+const over=[['ประกันสังคม',v('sso'),10500],['สุขภาพตนเอง',v('health'),25000],['สุขภาพบิดามารดา',v('phealth'),15000],['ดอกเบี้ยบ้าน',v('home'),1e5],['กอช.',v('nsf'),30000],['RMF',v('rmf'),inc*.3],['Thai ESG',v('esg'),min(inc*.3,3e5)]].filter(x=>x[1]>x[2]);
+out.append(...over.map(([n,x,c])=>h('small',{},'⚠️ '+n+' กรอก '+money(x)+' ใช้ลดหย่อนได้ไม่เกิน '+money(c))));
+// ฐานภาษี และผลของการซื้อกองทุนเพิ่ม
+const rate1=net>150000?STEPS.find(s=>net<=s[0])[1]:0,add=1e4,gain=taxOf(net)-taxOf(Math.max(0,net-add));
+if(!alt&&gain>0&&v('rmf')+add<=inc*.3&&room>=add)out.append(h('div',{className:'tip'},h('b',{},'💡 ฐานภาษี '+rate1+'%'),h('small',{},'ซื้อ RMF เพิ่ม '+money(add)+' ภาษีลด '+money(gain)+' แต่เงินถูกล็อกระยะยาว')));
+// เชื่อมกับเงินเก็บ
+const due=Math.max(0,Math.round(diff*100)/100),cash=wealth().cash,name='เก็บภาษี 2569';
+const pct=cash>0?Math.min(100,due/cash*100):due>0?100:0;
+const save2=h('div',{className:'box'},h('b',{},'💰 เงินเก็บ '+money(cash)),
+ h('div',{className:'split'},h('i',{style:'width:'+pct+'%'})),
+ row(h('span',{},h('span',{className:'dot',style:'background:#ff805c'}),'กันไว้จ่ายภาษี'),money(due)),
+ row(h('span',{},h('span',{className:'dot',style:'background:var(--ok)'}),cash>=due?'ใช้ได้จริง':'ยังขาด'),money(Math.abs(Math.round((cash-due)*100)/100))));
+if(due>0)save2.append(h('small',{},'ถ้ายังไม่กันเงิน เก็บเดือนละ '+money(Math.ceil(due/3))+' (ม.ค.–มี.ค. 70)'),
+btn(S.goals.some(g=>g.name===name)?'อัปเดตเป้าหมายภาษี':'🎯 สร้างเป้าหมายเก็บภาษี',()=>{const g=S.goals.find(g=>g.name===name);if(g)g.target=due;else S.goals.push({name,target:due,saved:0});save()},'main'));
+out.append(save2)};
 remember(f,'f_tax');showReal();
+// ดึงรายรับปี 2569 จากรายการที่บันทึกไว้
+const got=c=>sum(S.tx.filter(t=>t.type==='in'&&t.d.startsWith('2026')&&t.cat===c));
+const note=h('small',{});
+f.children[1].after(btn('📥 ดึงรายรับปี 2569 จากแอป',()=>{const s=got(C.in[0]),o=got(C.in[1]);
+if(!s&&!o){note.textContent='ยังไม่มีรายการเงินเดือนหรือรายได้เสริมในปี 2569';return}
+if(s)f.elements.salary.value=s;if(o)f.elements.other.value=o;f.dispatchEvent(new Event('input'));
+note.textContent='เติมแล้ว: เงินเดือน '+money(s)+' · รายได้เสริม '+money(o)+(o?' (เลือกประเภทเงินได้อื่นให้ถูกก่อนคำนวณ)':'')}),note);
 return f}
 function costCalc(){
 const G=[['ข้อมูลหลัก',[['mat','วัตถุดิบต่อชิ้น'],['rent','ค่าเช่าต่อเดือน'],['qty','จำนวนชิ้นที่ขายได้ต่อเดือน'],['price','ราคาขายต่อชิ้น']]],
