@@ -79,6 +79,7 @@ small{color:var(--mute);display:block}
 .taxform .tip{background:var(--bg);border-radius:16px;padding:10px 14px;margin:10px 0}
 .split{height:16px;background:var(--ok);border-radius:9px;overflow:hidden}.split i{display:block;height:100%;background:#ff805c}
 .catchips{display:flex;flex-wrap:wrap;gap:6px}.catchips button{border-width:2px;padding:5px 11px;font-size:13px}
+.plan{border:1px solid var(--line);border-radius:16px;padding:10px 14px;margin:8px 0;display:grid;grid-template-columns:minmax(0,1fr);gap:4px}.card .hero{margin:8px 0}.card .stats{margin:8px 0}
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
@@ -86,16 +87,16 @@ small{color:var(--mute);display:block}
 <body>
 <main><nav id="nav"></nav><div id="page"></div></main>
 <script>
-const C={out:['🍜 อาหาร','🚕 เดินทาง','🏠 บ้าน','💡 สาธารณูปโภค','🛍️ ช้อปปิ้ง','🐷 ลงทุน','📦 อื่นๆ'],in:['💼 เงินเดือน','✨ รายได้เสริม','🎁 โบนัส','🛒 ค้าขาย','🏘️ ค่าเช่า','🏦 ดอกเบี้ย/ปันผล','🤝 ยืม/คืน/โอน','📦 อื่นๆ']};
+const C={out:['🍜 อาหาร','🚕 เดินทาง','🏠 บ้าน','💡 สาธารณูปโภค','🛍️ ช้อปปิ้ง','🐷 ลงทุน','💳 จ่ายหนี้','📦 อื่นๆ'],in:['💼 เงินเดือน','✨ รายได้เสริม','🎁 โบนัส','🛒 ค้าขาย','🏘️ ค่าเช่า','🏦 ดอกเบี้ย/ปันผล','🤝 ยืม/คืน/โอน','💵 เงินที่มีอยู่แล้ว','📦 อื่นๆ']};
 // สีประจำประเภท: ประเภทที่พิมพ์เองได้สีตามชื่อ จึงคงเดิมทุกครั้ง
-const CATCOL={'🍜 อาหาร':'#ff805c','🚕 เดินทาง':'#f2b233','🏠 บ้าน':'#a99be0','💡 สาธารณูปโภค':'#f2d45c','🛍️ ช้อปปิ้ง':'#e58ac0','🐷 ลงทุน':'#4fae7a','📦 อื่นๆ':'#b8b2bd','💼 เงินเดือน':'#4a90d9','✨ รายได้เสริม':'#9cc9a0','🎁 โบนัส':'#e8657a','🛒 ค้าขาย':'#f29b4b','🏘️ ค่าเช่า':'#8b6fd6','🏦 ดอกเบี้ย/ปันผล':'#2fa7a0','🤝 ยืม/คืน/โอน':'#8d99ae'};
+const CATCOL={'🍜 อาหาร':'#ff805c','🚕 เดินทาง':'#f2b233','🏠 บ้าน':'#a99be0','💡 สาธารณูปโภค':'#f2d45c','🛍️ ช้อปปิ้ง':'#e58ac0','🐷 ลงทุน':'#4fae7a','📦 อื่นๆ':'#b8b2bd','💼 เงินเดือน':'#4a90d9','✨ รายได้เสริม':'#9cc9a0','🎁 โบนัส':'#e8657a','🛒 ค้าขาย':'#f29b4b','🏘️ ค่าเช่า':'#8b6fd6','🏦 ดอกเบี้ย/ปันผล':'#2fa7a0','🤝 ยืม/คืน/โอน':'#8d99ae','💵 เงินที่มีอยู่แล้ว':'#5f9e6e','💳 จ่ายหนี้':'#d9534f'};
 const EXTRA=['#d35db3','#5b7bd5','#7bb33a','#c9723f','#3bb4d8','#b04a5a','#9a8c2f','#6a5acd'];
 const color=c=>CATCOL[c]||EXTRA[[...c].reduce((a,x)=>(a*31+x.codePointAt(0))%9973,0)%EXTRA.length];
 const addCat=(type,c)=>{if(C[type]&&!C[type].includes(c))C[type].splice(-1,0,c)};
 const COL=['#a99be0','#ff805c','#9cc9a0','#f2d45c','#e3bbdc','#72c4d9','#b8b2bd'];
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
 const iso=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
-const S={tx:load('tx',[]),budget:load('budget',{}),loans:load('loans',[]),goals:load('goals',[]),stocks:load('stocks',[]),assets:load('assets',[]),recur:load('recur',[]),worth:load('worth',{}),nw:load('nw',[])};
+const S={tx:load('tx',[]),budget:load('budget',{}),loans:load('loans',[]),goals:load('goals',[]),stocks:load('stocks',[]),assets:load('assets',[]),recur:load('recur',[]),worth:load('worth',{}),nw:load('nw',[]),debts:load('debts',[]),debtExtra:load('debtExtra',[])};
 const OLD={'อาหาร':0,'เดินทาง':1,'ที่พักและบิล':2,'ช้อปปิ้ง':4};
 S.tx.forEach(t=>{t.d=t.d||iso();const list=C[t.type];if(String(t.cat).startsWith('🏷️ '))addCat(t.type,t.cat);if(!list.includes(t.cat))t.cat=(t.type==='out'?list[OLD[t.cat]]:list.find(c=>c.endsWith(t.cat)))||list.at(-1)});
 let editing=null,editLoan=null,editGoal=null,allStocks=false,marked=null,pick='',tab=0,year=+iso().slice(0,4),month=+iso().slice(5,7);
@@ -231,12 +232,47 @@ return[card(h('h2',{},'⭐ หุ้นที่บันทึกไว้'),S.
 ['📊 อ่านค่าหุ้น','P/E คือราคาต่อกำไร, P/BV คือราคาต่อมูลค่าทางบัญชี, ROE คือกำไรต่อส่วนของผู้ถือหุ้น, D/E คือหนี้ต่อทุน ควรเทียบกับบริษัทในอุตสาหกรรมเดียวกัน']
 ].map(([t,x])=>h('details',{className:'card'},h('summary',{style:'cursor:pointer;font-weight:600'},t),h('p',{},x))),
 'หนี้ ต้นทุน ภาษี':()=>[
-calc('💳 บริหารหนี้','ประมาณแบบลดต้นลดดอก คิดรายเดือน หลายก้อนให้โปะก้อนดอกเบี้ยสูงสุดก่อน',['ยอดหนี้คงเหลือ','ดอกเบี้ยต่อปี (%)','จ่ายต่อเดือน'],([debt,rate,pay])=>{
-let left=debt,int=0,n=0;while(left>0.005&&n<1200){const i=left*rate/1200;if(pay<=i)return[['ผล','ค่างวดไม่พอจ่ายดอกเบี้ย หนี้จะไม่ลด']];int+=i;left+=i-pay;n++}
-if(left>0.005)return[['ผล','ใช้เวลาเกิน 100 ปี']];return[['หมดหนี้ใน',n+' เดือน'],['ดอกเบี้ยรวมโดยประมาณ',money(int)]]}),
+debtBoard(),
 costCalc(),
 taxCalc()]
 };
+// จำลองการจ่ายหนี้: จ่ายขั้นต่ำทุกก้อน เงินที่เหลือโปะก้อนแรกตามลำดับ ก้อนที่หมดแล้วเอาค่างวดไปโปะต่อ
+function payoff(list,extra,by){
+const a=list.filter(d=>d.bal>0).map(d=>({...d})).sort(by),budget=a.reduce((s,d)=>s+d.pay,0)+extra;
+let n=0,int=0;
+while(a.some(d=>d.bal>0.005)&&n<1200){n++;let left=budget;
+for(const d of a)if(d.bal>0){const i=d.bal*d.rate/1200;int+=i;d.bal+=i;const p=Math.min(d.pay,d.bal);d.bal-=p;left-=p}
+for(const d of a){const p=Math.min(left,d.bal);if(p>0){d.bal-=p;left-=p}}}
+return{n,int,done:n<1200,order:a.map(d=>d.name)}}
+let editDebt=null;
+function debtBoard(){
+const list=S.debts,ed=list.includes(editDebt)?editDebt:null,r2=x=>Math.round(x*100)/100;
+const num=(name,label,min)=>h('input',{name,type:'number',min,step:'0.01',required:true,placeholder:label,ariaLabel:label,inputMode:'decimal'});
+const f=form(ed?'แก้ไขหนี้':'➕ เพิ่มหนี้',[field('name','ชื่อหนี้ เช่น บัตรเครดิต'),num('bal','ยอดคงเหลือ',0),num('rate','ดอกเบี้ยต่อปี (%)',0),num('pay','จ่ายขั้นต่ำ/ค่างวดต่อเดือน',0.01),ed?btn('ยกเลิก',()=>{editDebt=null;render()}):''],v=>{const x={name:v.name.trim(),bal:+v.bal,rate:+v.rate,pay:+v.pay};if(ed)Object.assign(ed,x);else list.push({...x,start:x.bal});editDebt=null});
+if(ed)for(const k of['name','bal','rate','pay'])f.elements[k].value=ed[k];
+const total=r2(list.reduce((a,d)=>a+d.bal,0)),min=r2(list.reduce((a,d)=>a+(d.bal>0?d.pay:0),0));
+const stat=(t,x)=>h('div',{className:'stat'},h('small',{},t),h('b',{},x));
+const extra=h('input',{type:'number',min:0,step:'any',value:S.debtExtra[0]||'',placeholder:'โปะเพิ่มเดือนละ (บาท)',ariaLabel:'โปะเพิ่มต่อเดือน',style:'width:100%'});
+const plan=h('div',{});
+const draw=()=>{const x=Math.max(0,+extra.value||0);
+const A=payoff(list,x,(a,b)=>b.rate-a.rate),B=payoff(list,x,(a,b)=>a.bal-b.bal);
+const when=n=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()+n);return d.toLocaleDateString('th-TH',{month:'short',year:'2-digit'})};
+const box=(title,note,p)=>h('div',{className:'plan'},h('b',{},title),h('small',{},note),p.done?[row('หมดหนี้',p.n+' เดือน ('+when(p.n)+')'),row('ดอกเบี้ยรวม',money(r2(p.int))),h('small',{},'ลำดับโปะ: '+p.order.join(' → '))]:h('small',{},'⚠️ จ่ายเท่านี้ไม่หมดใน 100 ปี ต้องเพิ่มเงินจ่าย'));
+plan.replaceChildren(box('🔥 ดอกแพงก่อน','เสียดอกเบี้ยน้อยกว่า',A),box('⛄ ก้อนเล็กก่อน','ปิดก้อนแรกได้เร็ว มีกำลังใจ',B),A.done&&B.done&&B.int-A.int>=1?h('small',{},'ดอกแพงก่อนประหยัดกว่า '+money(r2(B.int-A.int))):'')};
+extra.oninput=()=>{S.debtExtra=[+extra.value||0];try{localStorage.setItem('debtExtra',JSON.stringify(S.debtExtra))}catch(e){}window.cloudChanged?.();draw()};
+const item=(d,i)=>{const start=Math.max(d.start||0,d.bal),month=iso().slice(0,7),charged=d.last===month;
+const amt=h('input',{type:'number',step:'0.01',min:0,value:Math.min(d.pay,r2(d.bal*(1+(charged?0:d.rate/1200))))||'',ariaLabel:'ยอดที่จ่าย '+d.name,style:'flex:1'});
+return h('div',{className:'plan'},row(h('b',{},d.name),h('b',{},money(d.bal))),
+h('small',{},'ดอก '+d.rate+'% · จ่าย '+money(d.pay)+'/เดือน'),
+h('div',{className:'split',style:'background:var(--line)'},h('i',{style:'background:var(--ok);width:'+(start?(start-d.bal)/start*100:0)+'%'})),
+d.bal>0&&d.pay<=d.bal*d.rate/1200?h('small',{},'⚠️ ค่างวดไม่พอจ่ายดอกเบี้ย หนี้ก้อนนี้จะไม่ลด'):'',
+d.bal>0?h('div',{className:'row'},amt,btn('จ่ายแล้ว',()=>{const due=r2(d.bal*(1+(charged?0:d.rate/1200))),p=r2(Math.min(+amt.value||0,due));if(p<=0)return;d.start=start;d.bal=r2(due-p);d.last=month;S.tx.unshift({type:'out',amt:p,cat:'💳 จ่ายหนี้',d:iso(),name:d.name});save()},'main')):h('small',{},'🎉 ปิดหนี้แล้ว'),
+acts(btn('แก้ไข',()=>{editDebt=d;render()}),del(list,i)))};
+const out=card(h('h2',{},'💳 บริหารหนี้'),
+...[list.length?[h('div',{className:'hero'},h('span',{},'หนี้คงเหลือรวม'),h('b',{},money(total))),h('div',{className:'stats'},stat('จ่ายขั้นต่ำ/เดือน',min.toLocaleString('th-TH')),stat('เงินเก็บ',wealth().cash.toLocaleString('th-TH')),stat('จำนวนก้อน',list.filter(d=>d.bal>0).length)),list.map(item),total>0?[h('h2',{},'📋 แผนปลดหนี้'),extra,plan]:'']:h('small',{},'ยังไม่มีหนี้ กรอกด้านล่างเพื่อเริ่มวางแผน')].flat(3),
+h('small',{},'ดอกเบี้ยคิดรายเดือนโดยประมาณ ยอดจริงดูจากใบแจ้งหนี้ · หนี้ที่ใส่ในหน้าผ่อนชำระแล้ว ไม่ต้องใส่ซ้ำ'));
+if(total>0)draw();
+return h('div',{style:'display:grid;gap:12px'},out,f)}
 function taxCalc(){
 const TYPES=[['พ่อค้าแม่ค้า/ธุรกิจ 40(8) ตามรายการที่กฎหมายกำหนด หักเหมา 60%',60],['รับเหมา รวมค่าวัสดุ 40(7) หักเหมา 60%',60],['แพทย์/ประกอบโรคศิลปะ 40(6) หักเหมา 60%',60],['วิชาชีพอิสระอื่น 40(6) หักเหมา 30%',30],['ฟรีแลนซ์/นายหน้า 40(2) หัก 50% (เพดานรวมกับเงินเดือน)',50,'two'],['ค่าลิขสิทธิ์ 40(3) หัก 50% ไม่เกิน 100,000',50,'cap'],['ค่าเช่าบ้าน/อาคาร/รถ 40(5) หัก 30%',30],['ค่าเช่าที่ดินเกษตร 40(5) หัก 20%',20],['ค่าเช่าที่ดินอื่น 40(5) หัก 15%',15],['ค่าเช่าทรัพย์สินอื่น 40(5) หัก 10%',10],['หักค่าใช้จ่ายตามจริง (40(5)–(8) มีหลักฐาน)',0,'real']];
 const G=[['ครอบครัว',[['spouse','คู่สมรสไม่มีเงินได้ (ใส่ 1) คนละ 60,000'],['child','จำนวนบุตร คนละ 30,000'],['child2','บุตรคนที่ 2 ขึ้นไป เกิดตั้งแต่ปี 2561 คนละ 60,000 (ไม่นับซ้ำช่องบน)'],['birth','ค่าฝากครรภ์และคลอด ไม่เกิน 60,000'],['parent','บิดามารดาอายุ 60+ เงินได้ไม่เกิน 30,000 (จำนวนคน สูงสุด 4) คนละ 30,000'],['disabled','อุปการะคนพิการ (จำนวนคน) คนละ 60,000']]],
@@ -295,14 +331,14 @@ remember(f,'f_tax');showReal();
 const got=c=>sum(S.tx.filter(t=>t.type==='in'&&t.d.startsWith('2026')&&t.cat===c));
 const note=h('small',{});
 f.children[1].after(btn('📥 ดึงรายรับปี 2569 จากแอป',()=>{const rows=S.tx.filter(t=>t.type==='in'&&t.d.startsWith('2026')),pick=fn=>sum(rows.filter(t=>fn(t.cat)));
-const pay=c=>c===C.in[0]||c==='🎁 โบนัส',skip=c=>c==='🤝 ยืม/คืน/โอน';
+const pay=c=>c===C.in[0]||c==='🎁 โบนัส',skip=c=>c==='🤝 ยืม/คืน/โอน'||c==='💵 เงินที่มีอยู่แล้ว';
 const s=pick(pay),o=pick(c=>!pay(c)&&!skip(c)),side=pick(c=>c===C.in[1]),no=pick(skip);
 if(!rows.length){note.textContent='ยังไม่มีรายรับในปี 2569';return}
 f.elements.salary.value=s||'';f.elements.other.value=o||'';
 // ไม่มีรายได้เสริม ไม่รู้ประเภท จึงยังไม่หักค่าใช้จ่าย ภาษีจะได้ไม่ต่ำเกินจริง
 if(o&&!side){type.value=TYPES.length-1;showReal()}
 f.dispatchEvent(new Event('input'));
-note.textContent='เงินเดือน+โบนัส '+money(s)+' · เงินได้อื่น '+money(o)+(no?' · ไม่นับ ยืม/คืน/โอน '+money(no):'')+(o?' · ตรวจประเภทเงินได้อื่นก่อนคำนวณ':'')}),note);
+note.textContent='เงินเดือน+โบนัส '+money(s)+' · เงินได้อื่น '+money(o)+(no?' · ไม่นับเป็นเงินได้ '+money(no):'')+(o?' · ตรวจประเภทเงินได้อื่นก่อนคำนวณ':'')}),note);
 return f}
 function costCalc(){
 const G=[['ข้อมูลหลัก',[['mat','วัตถุดิบต่อชิ้น'],['rent','ค่าเช่าต่อเดือน'],['qty','จำนวนชิ้นที่ขายได้ต่อเดือน'],['price','ราคาขายต่อชิ้น']]],

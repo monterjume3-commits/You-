@@ -5,7 +5,7 @@ const cfg=window.CONFIG||{};
 const sb=cfg.url&&cfg.key&&window.supabase?window.supabase.createClient(cfg.url,cfg.key):null;
 let meta=get('sync')||{},user=null,msg='',conflict=null,timer,busy=false,rev=0;
 const say=m=>{msg=m;const e=document.getElementById('syncmsg');if(e)e.textContent=m};
-const empty=()=>!S.tx.length&&!S.loans.length&&!S.goals.length&&!S.stocks.length&&!S.assets.length&&!S.recur.length&&S.worth.cash===undefined&&!Object.keys(S.budget).length;
+const empty=()=>!S.tx.length&&!S.loans.length&&!S.goals.length&&!S.stocks.length&&!S.assets.length&&!S.recur.length&&!S.debts.length&&S.worth.cash===undefined&&!Object.keys(S.budget).length;
 function apply(r){put('backup_before_sync',S);for(const k in S){S[k]=r.data[k]??S[k];put(k,S[k])}meta={user:user.id,at:r.updated_at,dirty:false};put('sync',meta);editing=null;render()}
 async function push(){const n=rev;const{data,error}=await sb.from('app_data').upsert({user_id:user.id,data:S,updated_at:new Date().toISOString()}).select('updated_at').single();if(error)throw error;meta={user:user.id,at:data.updated_at,dirty:n!==rev};put('sync',meta)}
 async function sync(){

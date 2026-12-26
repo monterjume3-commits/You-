@@ -31,7 +31,7 @@ function wealth(){
  const stocks=S.stocks.reduce((a,s)=>a+(s.q||0)*(s.p||0),0);
  const asset=k=>S.assets.filter(l=>l.kind===k).reduce((a,l)=>a+l.qty*unitPrice(l,m),0);
  const gold=asset('gold'),usd=asset('usd');
- const debt=S.loans.reduce((a,l)=>a+l.per*Math.max(0,l.n-l.paid),0);
+ const debt=S.loans.reduce((a,l)=>a+l.per*Math.max(0,l.n-l.paid),0)+S.debts.reduce((a,d)=>a+d.bal,0);
  const net=Math.round((cash+stocks+gold+usd-debt)*100)/100;
  return{m,set,cash,stocks,gold,usd,debt,net}}
 window.wealth=wealth;
