@@ -281,11 +281,15 @@ out.append(save2)};
 remember(f,'f_tax');showReal();
 // ดึงรายรับปี 2569 จากรายการที่บันทึกไว้
 const got=c=>sum(S.tx.filter(t=>t.type==='in'&&t.d.startsWith('2026')&&t.cat===c));
-const note=h('small',{});
-f.children[1].after(btn('📥 ดึงรายรับปี 2569 จากแอป',()=>{const s=got(C.in[0]),o=got(C.in[1]);
-if(!s&&!o){note.textContent='ยังไม่มีรายการเงินเดือนหรือรายได้เสริมในปี 2569';return}
-if(s)f.elements.salary.value=s;if(o)f.elements.other.value=o;f.dispatchEvent(new Event('input'));
-note.textContent='เติมแล้ว: เงินเดือน '+money(s)+' · รายได้เสริม '+money(o)+(o?' (เลือกประเภทเงินได้อื่นให้ถูกก่อนคำนวณ)':'')}),note);
+const note=h('small',{}),misc=h('input',{type:'checkbox',checked:true,style:'width:auto'});
+f.children[1].after(btn('📥 ดึงรายรับปี 2569 จากแอป',()=>{const s=got(C.in[0]),side=got(C.in[1]),etc=got(C.in[2]),add=misc.checked?etc:0,o=Math.round((side+add)*100)/100;
+if(!s&&!side&&!etc){note.textContent='ยังไม่มีรายรับในปี 2569';return}
+f.elements.salary.value=s||'';f.elements.other.value=o||'';
+// มีแต่ "อื่นๆ" ไม่รู้ประเภท จึงยังไม่หักค่าใช้จ่าย ภาษีจะได้ไม่ต่ำเกินจริง
+if(add&&!side){type.value=TYPES.length-1;showReal()}
+f.dispatchEvent(new Event('input'));
+note.textContent='เงินเดือน '+money(s)+' · รายได้เสริม '+money(side)+' · อื่นๆ '+money(etc)+(misc.checked?'':' (ไม่นับ)')+(o?' · ตรวจประเภทเงินได้อื่นก่อนคำนวณ':'')}),
+h('label',{},misc,' นับ "📦 อื่นๆ" เป็นเงินได้'),h('small',{},'เอาติ๊กออกถ้าเป็นเงินยืม เงินคืน หรือโอนจากบัญชีตัวเอง'),note);
 return f}
 function costCalc(){
 const G=[['ข้อมูลหลัก',[['mat','วัตถุดิบต่อชิ้น'],['rent','ค่าเช่าต่อเดือน'],['qty','จำนวนชิ้นที่ขายได้ต่อเดือน'],['price','ราคาขายต่อชิ้น']]],
