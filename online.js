@@ -77,7 +77,7 @@ function stockPrices(){
   try{const u=new URL(url.value.trim());u.searchParams.set('symbols',S.stocks.map(s=>s.sym).join(','));
    const r=await(await fetch(u)).json();if(r.error)throw new Error(r.error);
    const d=iso(),miss=[];
-   S.stocks.forEach(s=>{const p=r.prices[s.sym];if(!p){miss.push(s.sym);return}s.hist=[...(s.hist||[{d:'ก่อนหน้า',p:s.p}]).filter(x=>x.d!==d),{d,p}].slice(-60);s.p=p;const i=r.info?.[s.sym];if(i){if(i.div>0)s.v=i.div;s.h52=i.high;s.l52=i.low;s.closes=i.closes;s.dates=i.dates;for(const k of ['e','b','de','g'])if(i[k]!=null)s[k]=i[k];s.asof=i.asof}});
+   S.stocks.forEach(s=>{const p=r.prices[s.sym];if(!p){miss.push(s.sym);return}s.hist=[...(s.hist||[{d:'ก่อนหน้า',p:s.p}]).filter(x=>x.d!==d),{d,p}].slice(-60);s.p=p;const i=r.info?.[s.sym];if(i){if(i.div>0)s.v=i.div;s.h52=i.high;s.l52=i.low;s.closes=i.closes;s.dates=i.dates;for(const k of ['e','b','de','g','ep','ea'])if(i[k]!=null)s[k]=i[k];s.asof=i.asof}});
    if(b.dataset.quiet){try{localStorage.setItem('stocks',JSON.stringify(S.stocks))}catch(e){}window.cloudChanged?.();if(!document.activeElement?.matches('input,select,textarea'))render()}else{save();alert(miss.length?'ไม่พบราคา: '+miss.join(', '):'อัปเดตราคาแล้ว')}}
   catch(e){st.textContent='ดึงราคาไม่สำเร็จ: '+e.message}
   b.disabled=false},'main');

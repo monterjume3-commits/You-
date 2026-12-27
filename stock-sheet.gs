@@ -7,7 +7,7 @@ const TOKEN = 'รหัสจะถูกใส่อัตโนมัติ';
 function getFinance(s) {
   const now = Math.floor(Date.now() / 1000);
   const types = 'annualBasicEPS,annualDilutedEPS,annualNetIncomeCommonStockholders,annualStockholdersEquity,annualTotalLiabilitiesNetMinorityInterest,annualOrdinarySharesNumber';
-  const r = UrlFetchApp.fetch('https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/' + encodeURIComponent(s) + '.BK?type=' + types + '&period1=' + (now - 4 * 365 * 86400) + '&period2=' + now, { muteHttpExceptions: true });
+  const r = UrlFetchApp.fetch('https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/' + encodeURIComponent(s) + '.BK?type=' + types + '&period1=' + (now - 6 * 365 * 86400) + '&period2=' + now, { muteHttpExceptions: true });
   if (r.getResponseCode() !== 200) { Logger.log(s + ' งบ: HTTP ' + r.getResponseCode()); return {}; }
   const series = {};
   JSON.parse(r.getContentText()).timeseries.result.forEach(x => {
@@ -33,6 +33,10 @@ function getFinance(s) {
   if (dates.length) {
     const now1 = eps[dates[dates.length - 1]], prev = eps[dates[dates.length - 2]];
     out.e = round(now1);
+    // ปีก่อนหน้า และค่าเฉลี่ยปีก่อนๆ (ไม่รวมปีล่าสุด สูงสุด 5 ปี ต้องมีอย่างน้อย 2 ปี)
+    const past = dates.slice(0, -1).slice(-5).map(d => eps[d]);
+    if (past.length) out.ep = round(prev);
+    if (past.length > 1) out.ea = round(past.reduce((a, v) => a + v, 0) / past.length);
     if (prev > 0) out.g = round((now1 - prev) / prev * 100);
   }
   if (sh > 0) out.b = round(val(eq) / sh);
@@ -45,7 +49,7 @@ function getData(symbols) {
   const since = Date.now() / 1000 - 365 * 86400;
   const cache = CacheService.getScriptCache();
   symbols.forEach(s => {
-    const hit = cache.get('v3:' + s);
+    const hit = cache.get('v4:' + s);
     if (hit) { const c = JSON.parse(hit); prices[s] = c.price; info[s] = c.info; return; }
     const r = UrlFetchApp.fetch('https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(s) + '.BK?range=1y&interval=1d&events=div', { muteHttpExceptions: true });
     if (r.getResponseCode() !== 200) { Logger.log(s + ': HTTP ' + r.getResponseCode()); return; }
@@ -60,7 +64,7 @@ function getData(symbols) {
       info[s].dates.push(new Date((d.timestamp[i] + 7 * 3600) * 1000).toISOString().slice(0, 10));
     });
     try { Object.assign(info[s], getFinance(s)); } catch (err) { Logger.log(s + ' งบ: ' + err); }
-    cache.put('v3:' + s, JSON.stringify({ price: prices[s], info: info[s] }), 900);
+    cache.put('v4:' + s, JSON.stringify({ price: prices[s], info: info[s] }), 900);
   });
   return { prices, info };
 }
