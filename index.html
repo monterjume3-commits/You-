@@ -495,9 +495,26 @@ l.paid=now;save()}
 // EPS ที่ตัดกำไร/ขาดทุนพิเศษออกแล้ว
 function normEps(s){return s.e==null?s.e:s.e-(s.one||0)}
 function compare(){
-return card(h('h2',{},'เปรียบเทียบหุ้น'),S.stocks.map(s=>{const{p,b,v,g,de}=s,e=normEps(s),pe=e>0?p/e:null,r=(s.r??10)/100,tg=(s.tg??3)/100;
-const c=[pe===null?null:pe<=15,b>0?p/b<=1.5:null,e!=null&&b>0?e/b>=.15:null,v!=null?v/p>=.03:null,pe&&g>0?pe/g<=1:null,de!=null?de>=0&&de<=2:null,e>0&&b>0?Math.sqrt(22.5*e*b)>=p:null,e>0&&v!=null?v/e<=.7:null,v>0&&r>tg?v*(1+tg)/(r-tg)>=p:null].filter(r=>r!==null);
-return row([s.sym,h('small',{},'P/E '+(pe?pe.toFixed(1):'-')+' · ปันผล '+(v!=null?(v/p*100).toFixed(1)+'%':'-'))],'ผ่าน '+c.filter(Boolean).length+'/'+c.length)}))}
+const list=S.stocks.map(s=>{const{p,b,v,g,de}=s,e=normEps(s),pe=e>0?p/e:null,r=(s.r??10)/100,tg=(s.tg??3)/100;
+const c=[pe===null?null:pe<=15,b>0?p/b<=1.5:null,e!=null&&b>0?e/b>=.15:null,v!=null?v/p>=.03:null,pe&&g>0?pe/g<=1:null,de!=null?de>=0&&de<=2:null,e>0&&b>0?Math.sqrt(22.5*e*b)>=p:null,e>0&&v!=null?v/e<=.7:null,v>0&&r>tg?v*(1+tg)/(r-tg)>=p:null].filter(x=>x!==null);
+const ok=c.filter(Boolean).length;
+return{sym:s.sym,pe,dy:v!=null&&p>0?v/p*100:null,ok,n:c.length,sc:c.length?ok/c.length:-1}}).sort((a,b)=>b.sc-a.sc||b.ok-a.ok||(b.dy||0)-(a.dy||0));
+const box=h('div',{});
+const draw=()=>{const rows=(window.cmpAll?list:list.slice(0,5)).map((x,i)=>{
+const bar=h('span',{},h('span',{}));
+bar.style.cssText='display:block;height:6px;border-radius:9px;background:var(--line);overflow:hidden;margin:6px 0';
+bar.firstChild.style.cssText='display:block;height:100%;width:'+Math.max(0,x.sc)*100+'%;background:'+(x.sc>=.7?'var(--ok)':x.sc>=.4?'var(--top)':'var(--mute)');
+const top=h('span',{},h('b',{},(i+1)+'. '+x.sym),h('span',{},x.n?'ผ่าน '+x.ok+'/'+x.n:'ข้อมูลไม่พอ'));
+top.style.cssText='display:flex;justify-content:space-between;gap:8px';
+const sub=h('small',{},'P/E '+(x.pe?x.pe.toFixed(1):'-')+' · ปันผล '+(x.dy!=null?x.dy.toFixed(1)+'%':'-'));
+const el=h('button',{type:'button',onclick:()=>{pick=x.sym;render();scrollTo(0,0)}},top,bar,sub);
+el.style.cssText='display:block;width:100%;text-align:left;border-radius:12px;padding:10px 12px;margin-top:8px;background:var(--bg);color:var(--ink);border:'+(x.sym===pick?'2px solid var(--top)':'1px solid var(--line)');
+return el});
+if(list.length>5){const m=h('button',{type:'button',onclick:()=>{window.cmpAll=!window.cmpAll;draw()}},window.cmpAll?'ซ่อน ▴':'ดูทั้งหมด ('+list.length+') ▾');
+m.style.cssText='display:block;width:100%;margin-top:8px;background:none;border:1px dashed var(--line);border-radius:12px';rows.push(m)}
+box.replaceChildren(...rows)};
+draw();
+return card(h('h2',{},'⚖️ เปรียบเทียบหุ้น'),h('small',{},'เรียงจากผ่านเกณฑ์มากสุด · แตะเพื่อดูรายตัว'),box)}
 function backup(){
 const box=h('textarea',{rows:4,ariaLabel:'ข้อมูลสำรอง',placeholder:'วางข้อมูลสำรองที่นี่เพื่อกู้คืน',style:'width:100%;margin:8px 0;font:inherit'}),msg=h('small',{});
 let sure=false;box.oninput=()=>{sure=false};
