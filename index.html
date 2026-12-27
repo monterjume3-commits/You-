@@ -322,13 +322,13 @@ if(cur){for(const k in cur)if(f.elements[k])f.elements[k].value=cur[k]??'';if(F.
 let filled=!!cur;
 f.elements.sym.onchange=()=>{const n=f.elements.sym.value.trim().toUpperCase();if(S.stocks.some(s=>s.sym===n)){pick=n;render()}else if(filled){filled=false;F.forEach(([k])=>f.elements[k].value='');result.replaceChildren(h('small',{},'หุ้นใหม่ กรอกตัวเลขแล้วกดคำนวณ'))}};
 // หุ้นที่บันทึกไว้: ตาราง 4 ช่อง แสดง 2 แถว ที่เหลือกดดูเพิ่ม
-const tile=(t,fn,on)=>{const b=btn(t,fn);b.style.cssText='width:100%;min-width:0;padding:10px 2px;border-radius:12px;font-size:13px;overflow:hidden;text-overflow:ellipsis;border:1px solid '+(on?'var(--top);background:var(--top);color:var(--on);font-weight:700':'var(--line);background:var(--bg);color:var(--ink)');return b};
+const stTile=(t,fn,on)=>{const b=btn(t,fn);b.style.cssText='width:100%;min-width:0;padding:10px 2px;border-radius:12px;font-size:13px;overflow:hidden;text-overflow:ellipsis;border:1px solid '+(on?'var(--top);background:var(--top);color:var(--on);font-weight:700':'var(--line);background:var(--bg);color:var(--ink)');return b};
 const syms=S.stocks.map(s=>s.sym),long=!marked&&syms.length>8;
 let shown=long&&!allStocks?syms.slice(-7):syms;
 if(long&&!allStocks&&syms.includes(pick)&&!shown.includes(pick))shown=[pick,...shown.slice(1)];
-const grid=h('div',{},shown.map(n=>marked?tile((marked.has(n)?'✓ ':'')+n,()=>{marked.has(n)?marked.delete(n):marked.add(n);render()},marked.has(n)):tile(n,()=>{pick=n;render()},n===pick)));
-grid.style.cssText='display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px';
-if(long){const more=tile(allStocks?'ซ่อน ▴':'+'+(syms.length-shown.length)+' ▾',()=>{allStocks=!allStocks;render()});more.style.background='none';more.style.borderStyle='dashed';grid.append(more)}
+const stGrid=h('div',{},shown.map(n=>marked?stTile((marked.has(n)?'✓ ':'')+n,()=>{marked.has(n)?marked.delete(n):marked.add(n);render()},marked.has(n)):stTile(n,()=>{pick=n;render()},n===pick)));
+stGrid.style.cssText='display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px';
+if(long){const more=stTile(allStocks?'ซ่อน ▴':'+'+(syms.length-shown.length)+' ▾',()=>{allStocks=!allStocks;render()});more.style.background='none';more.style.borderStyle='dashed';stGrid.append(more)}
 let side='',drop='';
 if(marked){
 drop=btn('ลบที่เลือก ('+marked.size+')',()=>{if(!drop.dataset.sure){drop.dataset.sure=1;drop.textContent='ยืนยันลบ ('+marked.size+')';return}S.stocks=S.stocks.filter(s=>!marked.has(s.sym));if(marked.has(pick))pick='';marked=null;save()},'main');
@@ -336,8 +336,8 @@ drop.disabled=!marked.size;drop.style.marginTop='10px';
 side=btn('ยกเลิก',()=>{marked=null;render()})}
 else if(syms.length)side=btn('แก้ไข',()=>{marked=new Set();render()});
 if(side)side.style.cssText='flex:none;border:0;background:none;padding:4px 0;font-size:14px;text-decoration:underline;color:var(--ink);opacity:.65';
-const head=h('div',{className:'row'},h('h2',{},'⭐ หุ้นที่บันทึกไว้'+(syms.length?' ('+syms.length+')':'')),side);
-return[card(head,syms.length?'':h('small',{},'ยังไม่มี กรอกข้อมูลด้านล่างแล้วกดคำนวณเพื่อบันทึก'),marked?h('small',{},'แตะชื่อหุ้นที่ต้องการลบ'):'',grid,drop),...(cur?[track(cur)]:[]),f,result,...(S.stocks.length?[compare()]:[])]},
+const stHead=h('div',{className:'row'},h('h2',{},'⭐ หุ้นที่บันทึกไว้'+(syms.length?' ('+syms.length+')':'')),side);
+return[card(stHead,syms.length?'':h('small',{},'ยังไม่มี กรอกข้อมูลด้านล่างแล้วกดคำนวณเพื่อบันทึก'),marked?h('small',{},'แตะชื่อหุ้นที่ต้องการลบ'):'',stGrid,drop),...(cur?[track(cur)]:[]),f,result,...(S.stocks.length?[compare()]:[])]},
 'ความรู้การเงิน':()=>[
 ['💰 แบ่งเงินแบบ 50/30/20','รายได้หลังหักภาษี: 50% สิ่งจำเป็น, 30% สิ่งที่อยากได้, 20% ออมหรือจ่ายหนี้เพิ่ม ปรับสัดส่วนตามชีวิตจริงได้'],
 ['🛟 เงินสำรองฉุกเฉิน','เก็บไว้ราว 3–6 เท่าของรายจ่ายต่อเดือน ในที่ที่ถอนได้เร็ว ถ้ารายได้ไม่แน่นอนควรเก็บมากกว่านั้น'],
