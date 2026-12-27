@@ -191,15 +191,17 @@ if(ed)fillForm(f,ed);
 return[...S.goals.map((g,i)=>{const add=h('input',{type:'number',step:'0.01',placeholder:'ออมเพิ่ม',ariaLabel:'ออมเพิ่ม'});return card(row(h('h2',{},g.name),acts(editBtn(()=>{editGoal=g}),del(S.goals,i))),row('ออมแล้ว '+money(g.saved),'เป้า '+money(g.target)),bar(g.saved/g.target*100),row(add,btn('บันทึก',()=>{g.saved=Math.round((g.saved+Number(add.value))*100)/100;save()},'main')))}),f]},
 'วิเคราะห์หุ้น':()=>{
 const F=[['p','ราคาหุ้น (บาท)'],['e','กำไรต่อหุ้น EPS ย้อนหลัง 1 ปี'],['b','มูลค่าทางบัญชีต่อหุ้น BVPS'],['v','เงินปันผลต่อหุ้นต่อปี'],['g','กำไรโตต่อปี (%)'],['de','หนี้สินต่อทุน D/E (เท่า)'],['q','จำนวนหุ้นที่ถือ'],['c','ต้นทุนเฉลี่ยต่อหุ้น (ถ้าถืออยู่)'],['t','ราคาที่อยากซื้อ (ไว้ติดตาม)'],
-['oe','IV: กำไรของเจ้าของต่อหุ้น (เว้นว่าง = ใช้ EPS)'],['r','IV: ผลตอบแทนที่ต้องการ % (เว้นว่าง = 10)'],['tg','IV: โตระยะยาวหลังปีที่ 10 % (เว้นว่าง = 3)'],['mos','IV: ส่วนเผื่อความปลอดภัย % (เว้นว่าง = 30)']];
+['oe','IV: กำไรของเจ้าของต่อหุ้น (เว้นว่าง = ใช้ EPS)'],['r','IV: ผลตอบแทนที่ต้องการ % (เว้นว่าง = 10)'],['tg','IV: โตระยะยาวหลังปีที่ 10 % (เว้นว่าง = 3)'],['mos','IV: ส่วนเผื่อความปลอดภัย % (เว้นว่าง = 30)'],
+// stock-quality
+['one','กำไรพิเศษต่อหุ้น (ขาดทุนพิเศษใส่ติดลบ)'],['ep','EPS ปีก่อนหน้า'],['ea','EPS เฉลี่ย 3–5 ปีก่อนหน้า']];
 const result=h('div',{className:'card'},h('small',{},'กรอกตัวเลขแล้วกดคำนวณ ช่องที่ไม่มีข้อมูลเว้นว่างได้'));
 // ช่องกรอกพับเก็บได้ สลับเฉพาะการแสดงผล ค่าที่พิมพ์ค้างไว้ไม่หาย
 if(stockOpen===null)stockOpen=!S.stocks.length;
 const box=([name,label])=>h('label',{},h('small',{},label),h('input',{name,type:'number',step:'any',required:name==='p',min:name==='p'?'0.01':''}));
 const group=(title,list)=>h('fieldset',{},h('legend',{},title),h('div',{className:'sgrid'},list.map(box)));
-const iv=h('details',{className:'siv',open:ivOpen},h('summary',{},'🧮 ตั้งค่า IV แบบบัฟเฟตต์ (ไม่บังคับ)'),h('div',{className:'sgrid'},F.slice(9).map(box)));
+const iv=h('details',{className:'siv',open:ivOpen},h('summary',{},'🧮 ตั้งค่า IV แบบบัฟเฟตต์ (ไม่บังคับ)'),h('div',{className:'sgrid'},F.slice(9,13).map(box)));
 iv.ontoggle=()=>{ivOpen=iv.open};
-const sbody=h('div',{className:'sbody',id:'stockbody'},h('input',{name:'sym',required:true,maxLength:12,placeholder:'🔍 ชื่อหุ้น เช่น PTT',ariaLabel:'ชื่อหุ้น'}),group('📋 ข้อมูลหุ้น',F.slice(0,6)),group('💼 พอร์ตของฉัน',F.slice(6,9)),iv,h('button',{className:'main'},'คำนวณ'));
+const sbody=h('div',{className:'sbody',id:'stockbody'},h('input',{name:'sym',required:true,maxLength:12,placeholder:'🔍 ชื่อหุ้น เช่น PTT',ariaLabel:'ชื่อหุ้น'}),group('📋 ข้อมูลหุ้น',F.slice(0,6)),group('💼 พอร์ตของฉัน',F.slice(6,9)),group('🔎 เช็กคุณภาพกำไร (ไม่บังคับ)',F.slice(13)),iv,h('button',{className:'main'},'คำนวณ'));
 const hint=h('small',{}),arrow=h('span',{className:'sarrow'});
 const head=btn('',()=>{stockOpen=!stockOpen;fold()},'shead');
 head.append(h('span',{className:'sicon'},'📝'),h('span',{className:'stitle'},h('b',{},'วิเคราะห์หุ้น'),hint),arrow);
@@ -207,7 +209,14 @@ head.setAttribute('aria-controls','stockbody');
 const fold=()=>{sbody.hidden=!stockOpen;head.setAttribute('aria-expanded',stockOpen);arrow.textContent=stockOpen?'ซ่อน ▴':'แสดง ▾';hint.textContent=stockOpen?'ช่องที่ไม่มีข้อมูลเว้นว่างได้':'แตะเพื่อกรอกหรือแก้ไขตัวเลข'+(pick?' · '+pick:'')};
 const f=h('form',{className:'stockform'},h('h2',{},head),sbody);
 fold();
-const analyze=x=>{const{p,e,b,v,g,de}=x,pe=e>0?p/e:null;
+const analyze=x=>{const{p,b,v,g,de,one,ep,ea}=x,e=normEps(x),pe=e>0?p/e:null;
+const notes=[];
+if(one&&x.e!=null)notes.push('หักกำไรพิเศษแล้ว EPS ปกติ = '+e.toFixed(2)+' บาท (จาก '+x.e+') ทุกสูตรที่ใช้ EPS ใช้ค่านี้');
+if(one>0&&x.e>0&&one/x.e>.2)notes.push('🔎 กำไรพิเศษคิดเป็น '+Math.round(one/x.e*100)+'% ของกำไร ปีหน้าอาจไม่มีอีก');
+if(e>0&&ea>0&&e>ea*1.5)notes.push('🔎 กำไรปีนี้สูงกว่าค่าเฉลี่ยหลายปี '+Math.round((e/ea-1)*100)+'% อาจมีรายการพิเศษหรือเป็นช่วงขาขึ้นของรอบธุรกิจ');
+if(ep!=null&&ea>0&&ep<ea*.7)notes.push('🔎 ปีก่อนฐานต่ำ (ต่ำกว่าค่าเฉลี่ย '+Math.round((1-ep/ea)*100)+'%) % กำไรโตอาจดูสูงเกินจริง');
+if(e!=null&&ep>0)notes.push('กำไรปกติเทียบปีก่อน '+(e>=ep?'+':'')+((e/ep-1)*100).toFixed(1)+'%');
+if(!notes.length&&ea>0&&e!=null)notes.push('ไม่พบสัญญาณผิดปกติจากตัวเลขที่กรอก');
 const base=x.oe??e,r=(x.r??10)/100,tg=(x.tg??3)/100,mos=(x.mos??30)/100;
 let iv=null;
 if(base>0&&g!==null&&r>tg){let c=base,pv=0;for(let y=1;y<=10;y++){c*=1+Math.min(g,15)/100;pv+=c/(1+r)**y}iv=pv+c*(1+tg)/(r-tg)/(1+r)**10}
@@ -224,13 +233,14 @@ line('Payout Ratio','ปันผล ÷ EPS',e>0&&v!==null?v/e*100:null,'%','ไ
 line('ราคาจากปันผล (DDM)','ปันผล × (1+โต) ÷ (ผลตอบแทนที่ต้องการ − โต)',v>0&&r>tg?v*(1+tg)/(r-tg):null,' บาท','ไม่ต่ำกว่าราคาหุ้น',n=>n>=p),
 line('ราคา Graham','√(22.5 × EPS × BVPS)',e>0&&b>0?Math.sqrt(22.5*e*b):null,' บาท','ไม่ต่ำกว่าราคาหุ้น',n=>n>=p),
 line('IV แบบบัฟเฟตต์','คิดลดกำไรของเจ้าของ 10 ปี + มูลค่าหลังจากนั้น',iv,' บาท','ราคาหุ้นต้องไม่เกินราคาควรซื้อ',n=>p<=n*(1-mos)),
-iv!==null&&g>15?h('small',{},'⚠️ กรอกกำไรโต '+g+'% ต่อปี สูงผิดปกติ IV จึงคิดแค่ 15% (PEG ยังใช้ค่าที่กรอก) ควรเช็กว่ามีกำไรพิเศษหรือปีฐานต่ำหรือไม่'):'',
+iv!==null&&g>15?h('small',{},'🔎 กรอกกำไรโต '+g+'% ต่อปี สูงผิดปกติ IV จึงคิดแค่ 15% (PEG ยังใช้ค่าที่กรอก) ควรเช็กว่ามีกำไรพิเศษหรือปีฐานต่ำหรือไม่'):'',
 iv===null?h('small',{},'คำนวณ IV ต้องมี EPS หรือกำไรของเจ้าของ (มากกว่า 0) และกำไรโตต่อปี โดยผลตอบแทนที่ต้องการต้องมากกว่าโตระยะยาว'):row('ราคาควรซื้อ (หักส่วนเผื่อ '+Math.round(mos*100)+'%)',money(iv*(1-mos))),
+notes.length?h('div',{className:'plan'},h('b',{},'คุณภาพกำไร'),notes.map(t=>h('small',{},t))):'',
 h('small',{},'เกณฑ์เป็นเพียงหลักคร่าวๆ แต่ละอุตสาหกรรมต่างกัน ไม่ใช่คำแนะนำซื้อขาย'));
 const n=(k)=>result.textContent.split(k).length-1,ok=n('✅');result.prepend(h('h2',{},x.sym+': ผ่าน '+ok+' จาก '+(ok+n('⚠'))+' เกณฑ์ที่คำนวณได้'))};
 f.onsubmit=ev=>{ev.preventDefault();const x={};for(const[k,v]of new FormData(f))x[k]=k==='sym'?v.trim().toUpperCase():v===''?null:+v;const i=S.stocks.findIndex(s=>s.sym===x.sym),old=S.stocks[i],d=iso();x.hist=[...(old?old.hist||[{d:'ก่อนหน้า',p:old.p}]:[]).filter(r=>r.d!==d),{d,p:x.p}].slice(-60);if(i<0)S.stocks.push(x);else S.stocks[i]={...old,...x};pick=x.sym;save()};
 const cur=S.stocks.find(s=>s.sym===pick);
-if(cur){for(const k in cur)if(f.elements[k])f.elements[k].value=cur[k]??'';if(F.slice(9).some(([k])=>cur[k]!=null))iv.open=true;analyze(cur)}
+if(cur){for(const k in cur)if(f.elements[k])f.elements[k].value=cur[k]??'';if(F.slice(9,13).some(([k])=>cur[k]!=null))iv.open=true;analyze(cur)}
 let filled=!!cur;
 f.elements.sym.onchange=()=>{const n=f.elements.sym.value.trim().toUpperCase();if(S.stocks.some(s=>s.sym===n)){pick=n;render()}else if(filled){filled=false;F.forEach(([k])=>f.elements[k].value='');result.replaceChildren(h('small',{},'หุ้นใหม่ กรอกตัวเลขแล้วกดคำนวณ'))}};
 const chips=h('div',{className:'months chips'},
@@ -404,8 +414,10 @@ const old=l.paid,now=old===k+1?k:k+1;l.id=l.id||Date.now();
 if(now===old+1)S.tx.unshift({type:'out',amt:l.per,cat:l.cat||C.out.at(-1),d:iso(),loan:l.id,k:now});
 if(now<old)S.tx=S.tx.filter(t=>!(t.loan===l.id&&t.k>now));
 l.paid=now;save()}
+// EPS ที่ตัดกำไร/ขาดทุนพิเศษออกแล้ว
+function normEps(s){return s.e==null?s.e:s.e-(s.one||0)}
 function compare(){
-return card(h('h2',{},'เปรียบเทียบหุ้น'),S.stocks.map(s=>{const{p,e,b,v,g,de}=s,pe=e>0?p/e:null,r=(s.r??10)/100,tg=(s.tg??3)/100;
+return card(h('h2',{},'เปรียบเทียบหุ้น'),S.stocks.map(s=>{const{p,b,v,g,de}=s,e=normEps(s),pe=e>0?p/e:null,r=(s.r??10)/100,tg=(s.tg??3)/100;
 const c=[pe===null?null:pe<=15,b>0?p/b<=1.5:null,e!=null&&b>0?e/b>=.15:null,v!=null?v/p>=.03:null,pe&&g>0?pe/g<=1:null,de!=null?de>=0&&de<=2:null,e>0&&b>0?Math.sqrt(22.5*e*b)>=p:null,e>0&&v!=null?v/e<=.7:null,v>0&&r>tg?v*(1+tg)/(r-tg)>=p:null].filter(r=>r!==null);
 return row([s.sym,h('small',{},'P/E '+(pe?pe.toFixed(1):'-')+' · ปันผล '+(v!=null?(v/p*100).toFixed(1)+'%':'-'))],'ผ่าน '+c.filter(Boolean).length+'/'+c.length)}))}
 function backup(){
