@@ -96,6 +96,30 @@ small{color:var(--mute);display:block}
 .sbody input{width:100%;border-radius:12px;background:var(--bg)}
 .sbody input:focus{outline:0;border-color:var(--top);box-shadow:0 0 0 3px var(--line)}
 .sbody>.main{padding:11px;border-radius:14px;font-size:16px}
+.rhead{display:flex;align-items:center;gap:14px}.rhead>div:last-child{min-width:0}
+.good{--c:#2e8b57}.mid{--c:#d99212}.bad{--c:#d9534f}.na{--c:var(--mute)}
+.rring{flex:none;width:92px;aspect-ratio:1;border-radius:50%;background:conic-gradient(var(--c) var(--p),var(--line) 0);display:grid;place-items:center}
+.rring>span{width:72px;aspect-ratio:1;border-radius:50%;background:var(--card);display:grid;place-content:center;text-align:center;line-height:1.3}
+.rring b{font-size:1.25rem}.rring small{font-size:10px}
+.rtiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.rtiles>div{background:var(--bg);border-radius:14px;padding:8px;text-align:center}.rtiles b{font-size:1.1rem}
+h3{font-size:.95rem;margin:16px 0 6px}
+.pcards{display:flex;align-items:center;gap:10px;border-radius:18px;padding:12px;margin-top:8px;background:color-mix(in srgb,var(--c) 9%,var(--card))}
+.picon{flex:none;width:42px;height:42px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:21px}
+.pname{flex:1;min-width:0}.pname small{font-size:11.5px}
+.pval{text-align:right;white-space:nowrap}.pval>b{display:block;font-size:1.3rem}.pval>b small{display:inline;font-size:11.5px;font-weight:400}
+.pval em{display:inline-block;font-style:normal;font-size:12px;font-weight:600;color:#fff;background:var(--c);border-radius:99px;padding:1px 9px}
+.rmore summary{cursor:pointer;font-size:13px;font-weight:600}.rmore>b{display:block;margin-top:6px}
+.radar{width:100%;display:block;overflow:visible}
+.rweb{fill:none;stroke:var(--line)}.rarea{fill:#ffd666;fill-opacity:.4;stroke:#d99212;stroke-width:2;stroke-linejoin:round}
+.rlimit{fill:none;stroke:var(--ink);stroke-width:1.2;stroke-dasharray:5 4}
+.rdot{fill:var(--c);stroke:var(--card);stroke-width:2}
+.rlab,.rnum{text-anchor:middle;font-size:13px;font-weight:600;fill:var(--c)}.rnum{font-size:11.5px;font-weight:400;fill:var(--mute)}
+.rgbox{text-align:center;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.rgauge{width:100%;display:block}.gz{fill:none;stroke:var(--c);stroke-width:26}
+.gneedle{stroke:var(--ink);stroke-width:6;stroke-linecap:round}.ghub{fill:var(--ink)}
+.gprice{display:block;font-size:1.8rem;line-height:1.4;margin-top:4px}.gsay{display:block;color:var(--c);font-size:14px}
+.gkeys{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;margin-top:6px;font-size:12px;color:var(--mute)}
+.gkeys i{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-right:5px}
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
@@ -220,24 +244,78 @@ if(!notes.length&&ea>0&&e!=null)notes.push('ไม่พบสัญญาณผ
 const base=x.oe??e,r=(x.r??10)/100,tg=(x.tg??3)/100,mos=(x.mos??30)/100;
 let iv=null;
 if(base>0&&g!==null&&r>tg){let c=base,pv=0;for(let y=1;y<=10;y++){c*=1+Math.min(g,15)/100;pv+=c/(1+r)**y}iv=pv+c*(1+tg)/(r-tg)/(1+r)**10}
-const line=(name,formula,val,unit,rule,ok)=>row([name,h('small',{},formula+' · เกณฑ์ '+rule)],val===null?'คำนวณไม่ได้':val.toFixed(2)+unit+(ok(val)?' ✅':' ⚠️'));
-result.replaceChildren(h('h2',{},'ผลการคำนวณ'),
-line('P/E','ราคา ÷ EPS',pe,' เท่า','ไม่เกิน 15',n=>n<=15),
-line('P/BV','ราคา ÷ BVPS',b>0?p/b:null,' เท่า','ไม่เกิน 1.5',n=>n<=1.5),
-line('ROE โดยประมาณ','EPS ÷ BVPS',e!==null&&b>0?e/b*100:null,'%','15% ขึ้นไป',n=>n>=15),
-line('อัตราปันผล','ปันผล ÷ ราคา',v!==null?v/p*100:null,'%','3% ขึ้นไป',n=>n>=3),
-line('PEG','P/E ÷ %การเติบโต',pe&&g>0?pe/g:null,'','ไม่เกิน 1',n=>n<=1),
-line('D/E','ตามที่กรอก',de,' เท่า','ไม่เกิน 2',n=>n>=0&&n<=2),
-row(['Earnings Yield',h('small',{},'EPS ÷ ราคา · ด้านกลับของ P/E จึงไม่นับเป็นเกณฑ์')],e===null?'คำนวณไม่ได้':(e/p*100).toFixed(2)+'%'),
-line('Payout Ratio','ปันผล ÷ EPS',e>0&&v!==null?v/e*100:null,'%','ไม่เกิน 70%',n=>n<=70),
-line('ราคาจากปันผล (DDM)','ปันผล × (1+โต) ÷ (ผลตอบแทนที่ต้องการ − โต)',v>0&&r>tg?v*(1+tg)/(r-tg):null,' บาท','ไม่ต่ำกว่าราคาหุ้น',n=>n>=p),
-line('ราคา Graham','√(22.5 × EPS × BVPS)',e>0&&b>0?Math.sqrt(22.5*e*b):null,' บาท','ไม่ต่ำกว่าราคาหุ้น',n=>n>=p),
-line('IV แบบบัฟเฟตต์','คิดลดกำไรของเจ้าของ 10 ปี + มูลค่าหลังจากนั้น',iv,' บาท','ราคาหุ้นต้องไม่เกินราคาควรซื้อ',n=>p<=n*(1-mos)),
+// stock-result
+let pass=0,total=0;const failed=[];
+const line=(name,mean,formula,val,unit,rule,ok,isPrice)=>{const st=val===null?null:ok(val);
+if(st!==null){total++;if(st)pass++;else failed.push(name)}
+const cls=st===null?'na':st?'good':'bad',mark=st===null?'–':st?'✓':'!';
+const info=[h('small',{},mean),h('small',{},'สูตร: '+formula),h('small',{},'เกณฑ์: '+rule)];
+if(isPrice){prices.push({name,val,cls,mark,info});return''}
+// คะแนนบนใยแมงมุม: 0.5 = เท่าเกณฑ์พอดี ยิ่งออกนอกยิ่งดี (เกณฑ์แบบไม่เกินใช้เกณฑ์ ÷ ค่า)
+const[limit,low]={'P/E':[15,1],'P/BV':[1.5,1],'PEG':[1,1],'ROE โดยประมาณ':[15,0],'D/E':[2,1],'อัตราปันผล':[3,0],'Payout Ratio':[70,1]}[name];
+const score=val===null?0:!low?val/limit/2:val>0?limit/val/2:st?1:0;
+axes.push({name:name.replace(' โดยประมาณ','').replace('อัตราปันผล','ปันผล').replace('Payout Ratio','Payout'),full:name,val,unit,cls,mark,info,score:val===null?0:Math.max(.08,Math.min(1,score))});return''};
+const prices=[],axes=[];
+const radar=extra=>{const svg=(t,a,text)=>{const el=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)el.setAttribute(k,a[k]);if(text!=null)el.textContent=text;return el};
+const at=(i,d)=>{const a=-Math.PI/2+2*Math.PI*i/axes.length;return[180+d*Math.cos(a),150+d*Math.sin(a)]};
+const ring=(d,cls)=>svg('polygon',{points:axes.map((x,i)=>at(i,typeof d==='function'?d(x):d).join()).join(' '),class:cls});
+const g=svg('svg',{viewBox:'0 -10 360 320',class:'radar',role:'img','aria-label':'ใยแมงมุม '+axes.map(x=>x.name+' '+(x.val===null?'ไม่มีข้อมูล':x.val.toFixed(2)+x.unit+(x.cls==='good'?' ผ่าน':' ไม่ผ่าน'))).join(', ')});
+g.append(...[27.5,82.5,110].map(d=>ring(d,'rweb')),...axes.map((x,i)=>{const[x2,y2]=at(i,110);return svg('line',{x1:180,y1:150,x2,y2,class:'rweb'})}),ring(x=>110*x.score,'rarea'),ring(55,'rlimit'));
+axes.forEach((x,i)=>{const[cx,cy]=at(i,110*x.score),[tx,ty]=at(i,142);
+g.append(svg('circle',{cx,cy,r:5,class:'rdot '+x.cls}),svg('text',{x:tx,y:ty,class:'rlab '+x.cls},x.mark+' '+x.name),svg('text',{x:tx,y:ty+15,class:'rnum'},x.val===null?'ไม่มีข้อมูล':x.val.toFixed(2)+(x.unit==='%'?'%':'')))});
+return h('section',{},h('h3',{},'🕸️ จุดแข็ง จุดอ่อน'),g,h('small',{},'เส้นประ = เกณฑ์ · จุดอยู่นอกเส้นประ = ผ่าน ยิ่งไกลยิ่งดี'),extra,
+h('details',{className:'rmore'},h('summary',{},'ดูสูตรและเกณฑ์'),axes.map(x=>[h('b',{},x.full),x.info])))};
+const group=(title,...rows)=>h('section',{},rows);
+const priceChart2=()=>{
+const kind={'จากปันผล (DDM)':['🌱','จากปันผล','DDM'],'Graham':['📘','Graham','กำไร + ทรัพย์สิน'],'IV แบบบัฟเฟตต์':['🦉','บัฟเฟตต์',iv===null?'IV':'IV · ควรซื้อ ≤ '+Math.round(iv*(1-mos)*100)/100]};
+return h('section',{},h('h3',{},'🎯 ราคาประเมินเทียบราคาตลาด'),h('small',{},'เทียบกับราคาตอนนี้ '+money(p)),
+prices.map(x=>{const[icon,name,sub]=kind[x.name],d=x.val===null?null:(x.val/p-1)*100;
+// สูงกว่าราคาตลาดแต่ยังไม่ผ่านส่วนเผื่อของ IV ใช้สีเหลือง
+const tone=x.cls==='bad'&&d>0?'mid':x.cls;
+return h('div',{className:'pcards '+tone},h('span',{className:'picon'},icon),h('div',{className:'pname'},h('b',{},x.mark+' '+name),h('small',{},sub)),
+h('div',{className:'pval'},h('b',{},x.val===null?'–':x.val.toFixed(2),x.val===null?'':h('small',{},' บาท')),h('em',{},d===null?'ไม่มีข้อมูล':(d>=0?'▲ +':'▼ ')+d.toFixed(0)+'%')))}),
+h('details',{className:'rmore'},h('summary',{},'ดูสูตรและเกณฑ์'),prices.map(x=>[h('b',{},x.name),x.info])))};
+const sections=[
+group('💰 ราคาถูกหรือแพง',
+line('P/E','จ่ายกี่เท่าของกำไร','ราคา ÷ EPS',pe,' เท่า','ไม่เกิน 15',n=>n<=15),
+line('P/BV','จ่ายกี่เท่าของมูลค่าทางบัญชี','ราคา ÷ BVPS',b>0?p/b:null,' เท่า','ไม่เกิน 1.5',n=>n<=1.5),
+line('PEG','ราคาเทียบการเติบโต','P/E ÷ %การเติบโต',pe&&g>0?pe/g:null,'','ไม่เกิน 1',n=>n<=1),
+),
+group('🏢 กิจการแข็งแรงไหม',
+line('ROE โดยประมาณ','เงินทุนทำกำไรได้ดีแค่ไหน','EPS ÷ BVPS',e!==null&&b>0?e/b*100:null,'%','15% ขึ้นไป',n=>n>=15),
+line('D/E','หนี้เทียบกับทุน','ตามที่กรอก',de,' เท่า','ไม่เกิน 2',n=>n>=0&&n<=2)),
+group('💵 เงินปันผล',
+line('อัตราปันผล','ได้ปันผลปีละกี่ %','ปันผล ÷ ราคา',v!==null?v/p*100:null,'%','3% ขึ้นไป',n=>n>=3),
+line('Payout Ratio','แบ่งกำไรมาจ่ายกี่ %','ปันผล ÷ EPS',e>0&&v!==null?v/e*100:null,'%','ไม่เกิน 70%',n=>n<=70)),
+h('div',{},
+line('จากปันผล (DDM)','ควรไม่ต่ำกว่าราคาตอนนี้','ปันผล × (1+โต) ÷ (ผลตอบแทนที่ต้องการ − โต)',v>0&&r>tg?v*(1+tg)/(r-tg):null,' บาท','ไม่ต่ำกว่าราคาหุ้น',n=>n>=p,true),
+line('Graham','ควรไม่ต่ำกว่าราคาตอนนี้','√(22.5 × EPS × BVPS)',e>0&&b>0?Math.sqrt(22.5*e*b):null,' บาท','ไม่ต่ำกว่าราคาหุ้น',n=>n>=p,true),
+line('IV แบบบัฟเฟตต์','เผื่อความปลอดภัย '+Math.round(mos*100)+'%','คิดลดกำไรของเจ้าของ 10 ปี + มูลค่าหลังจากนั้น',iv,' บาท','ราคาหุ้นต้องไม่เกินราคาควรซื้อ',n=>p<=n*(1-mos),true),
 iv!==null&&g>15?h('small',{},'🔎 กรอกกำไรโต '+g+'% ต่อปี สูงผิดปกติ IV จึงคิดแค่ 15% (PEG ยังใช้ค่าที่กรอก) ควรเช็กว่ามีกำไรพิเศษหรือปีฐานต่ำหรือไม่'):'',
-iv===null?h('small',{},'คำนวณ IV ต้องมี EPS หรือกำไรของเจ้าของ (มากกว่า 0) และกำไรโตต่อปี โดยผลตอบแทนที่ต้องการต้องมากกว่าโตระยะยาว'):row('ราคาควรซื้อ (หักส่วนเผื่อ '+Math.round(mos*100)+'%)',money(iv*(1-mos))),
-notes.length?h('div',{className:'plan'},h('b',{},'คุณภาพกำไร'),notes.map(t=>h('small',{},t))):'',
-h('small',{},'เกณฑ์เป็นเพียงหลักคร่าวๆ แต่ละอุตสาหกรรมต่างกัน ไม่ใช่คำแนะนำซื้อขาย'));
-const n=(k)=>result.textContent.split(k).length-1,ok=n('✅');result.prepend(h('h2',{},x.sym+': ผ่าน '+ok+' จาก '+(ok+n('⚠'))+' เกณฑ์ที่คำนวณได้'))};
+iv===null?h('small',{},'คำนวณ IV ต้องมี EPS หรือกำไรของเจ้าของ (มากกว่า 0) และกำไรโตต่อปี โดยผลตอบแทนที่ต้องการต้องมากกว่าโตระยะยาว'):'')];
+const share=total?pass/total*100:0,tone=!total?'na':share>=70?'good':share>=40?'mid':'bad';
+const tile=(t,x)=>h('div',{},h('small',{},t),h('b',{},x));
+// เข็มวัดราคา: เขียวถึงราคาควรซื้อ เหลืองถึงมูลค่าประเมิน แดงแพงกว่านั้น
+const gauge=()=>{if(!(iv>0))return'';
+const buy=iv*(1-mos),lo=Math.min(p,buy)*.6,hi=Math.max(p,iv)*1.25,deg=v=>-90+180*(v-lo)/(hi-lo),num=v=>Math.round(v*100)/100;
+const svg=(t,a)=>{const el=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)el.setAttribute(k,a[k]);return el};
+const xy=(a,d)=>[180+d*Math.sin(a*Math.PI/180),150-d*Math.cos(a*Math.PI/180)].map(n=>n.toFixed(1)).join();
+const arc=(a,b,cls)=>svg('path',{d:'M'+xy(a,125)+'A125,125 0 0 1 '+xy(b,125),class:'gz '+cls});
+const zone=p<=buy?['good','ไม่เกินราคาควรซื้อ']:p<=iv?['mid','เกินราคาควรซื้อ แต่ไม่เกินมูลค่าประเมิน']:['bad','แพงกว่ามูลค่าประเมิน'];
+const g=svg('svg',{viewBox:'0 0 360 165',class:'rgauge',role:'img','aria-label':'ราคา '+p+' บาท '+zone[1]});
+g.append(arc(-90,deg(buy)-.6,'good'),arc(deg(buy)+.6,deg(iv)-.6,'mid'),arc(deg(iv)+.6,90,'bad'),svg('path',{d:'M180,150L'+xy(deg(p),100),class:'gneedle'}),svg('circle',{cx:180,cy:150,r:11,class:'ghub'}));
+const key=(c,t)=>h('span',{className:c},h('i',{}),t);
+return h('div',{className:'rgbox '+zone[0]},g,h('b',{className:'gprice'},money(p)),h('b',{className:'gsay'},zone[1]),
+h('div',{className:'gkeys'},key('good','ควรซื้อ ≤ '+num(buy)),key('mid','มูลค่า '+num(iv)),key('bad','แพงกว่า')))};
+result.replaceChildren(
+gauge(),
+h('div',{className:'rhead '+tone},h('div',{className:'rring',style:'--p:'+share+'%'},h('span',{},h('b',{},pass+'/'+total),h('small',{},'ผ่านเกณฑ์'))),
+h('div',{},h('h2',{},x.sym),h('b',{},!total?'ข้อมูลยังไม่พอ':share>=70?'ผ่านเกณฑ์ส่วนใหญ่':share>=40?'ผ่านบางส่วน':'ผ่านเกณฑ์น้อย'),h('small',{},failed.length?'ยังไม่ผ่าน: '+failed.join(', '):total?'ผ่านครบทุกข้อที่คำนวณได้':''))),
+iv>0?'':h('div',{className:'rtiles'},tile('ราคาตอนนี้',money(p)),tile('ราคาควรซื้อ (IV)',iv===null?'–':money(Math.round(iv*(1-mos)*100)/100))),
+notes.length?h('div',{className:'plan'},h('b',{},'🔎 คุณภาพกำไร'),notes.map(t=>h('small',{},t))):'',
+radar(e===null?'':h('small',{},'Earnings Yield (กำไรเทียบราคา) '+(e/p*100).toFixed(2)+'% · ไม่นับเป็นเกณฑ์')),
+priceChart2(),sections[3],
+h('small',{},'เกณฑ์เป็นเพียงหลักคร่าวๆ แต่ละอุตสาหกรรมต่างกัน ไม่ใช่คำแนะนำซื้อขาย'))};
 f.onsubmit=ev=>{ev.preventDefault();const x={};for(const[k,v]of new FormData(f))x[k]=k==='sym'?v.trim().toUpperCase():v===''?null:+v;const i=S.stocks.findIndex(s=>s.sym===x.sym),old=S.stocks[i],d=iso();x.hist=[...(old?old.hist||[{d:'ก่อนหน้า',p:old.p}]:[]).filter(r=>r.d!==d),{d,p:x.p}].slice(-60);if(i<0)S.stocks.push(x);else S.stocks[i]={...old,...x};pick=x.sym;save()};
 const cur=S.stocks.find(s=>s.sym===pick);
 if(cur){for(const k in cur)if(f.elements[k])f.elements[k].value=cur[k]??'';if(F.slice(9,13).some(([k])=>cur[k]!=null))iv.open=true;analyze(cur)}
