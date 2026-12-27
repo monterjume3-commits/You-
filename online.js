@@ -98,7 +98,7 @@ function priceChart(s){
  if(n>1)draw();else box.append(h('small',{},'ยังไม่มีข้อมูลกราฟ กดอัปเดตราคาด้านบน'));
  const gain=s.c>0&&s.q>0?(s.p-s.c)*s.q:null;
  return card(h('h2',{},'📈 กราฟ '+s.sym),box,
-  gain===null?h('small',{},'ใส่ต้นทุนเฉลี่ยและจำนวนหุ้นด้านล่าง แล้วกดคำนวณ เพื่อดูกำไรขาดทุน'):row((gain>0?'🟢 กำไร':gain<0?'🔴 ขาดทุน':'เท่าทุน')+' '+Math.abs((s.p-s.c)/s.c*100).toFixed(2)+'%',(gain>0?'+':'')+money(Math.round(gain*100)/100)),
+  gain===null?h('small',{},'ใส่ต้นทุนและจำนวนหุ้น แล้วกดคำนวณ'):row((gain>0?'🟢 กำไร':gain<0?'🔴 ขาดทุน':'เท่าทุน')+' '+Math.abs((s.p-s.c)/s.c*100).toFixed(2)+'%',(gain>0?'+':'')+money(Math.round(gain*100)/100)),
   s.h52?row('สูง/ต่ำ 52 สัปดาห์',s.h52+' / '+s.l52):'',s.v?row('ปันผลรวม 1 ปี',money(s.v)):'',s.asof?h('small',{},'งบการเงินรอบ '+s.asof):'')}
 // สัญญาณเทคนิคจากราคาปิดรายวัน
 const sma=(a,n)=>a.length<n?null:a.slice(-n).reduce((x,y)=>x+y,0)/n;
@@ -122,7 +122,7 @@ function technical(s){
   s50===null||s200===null?'':line('แนวโน้ม','SMA 50 เทียบ SMA 200',s50>s200?'🟢 ขาขึ้น':s50<s200?'🔴 ขาลง':'ทรงตัว'),
   line('RSI 14','เกิน 70 ซื้อมาก · ต่ำกว่า 30 ขายมาก',r===null?'ข้อมูลไม่พอ':r.toFixed(1)+(r>70?' 🔴 ซื้อมาก':r<30?' 🟢 ขายมาก':' ปกติ')),
   line('MACD (12,26,9)',m?'MACD '+m.line.toFixed(2)+' · Signal '+m.sig.toFixed(2):'',!m?'ข้อมูลไม่พอ':m.line>m.sig?'🟢 เหนือ Signal':m.line<m.sig?'🔴 ต่ำกว่า Signal':'เท่ากัน'),
-  h('small',{},'คำนวณจากราคาปิดถึง '+thDate(s.dates.at(-1))+' เป็นสัญญาณคร่าวๆ ไม่ใช่คำแนะนำซื้อขาย'))}
+  h('small',{},'ราคาปิดถึง '+thDate(s.dates.at(-1))+' · ไม่ใช่คำแนะนำซื้อขาย'))}
 PAGES['วิเคราะห์หุ้น']=()=>{const[saved,...rest]=stockPage(),s=S.stocks.find(x=>x.sym===pick)||S.stocks.find(x=>x.closes?.length>1);
  return[stockPrices(),saved,...(s?[priceChart(s),technical(s)]:[]),...rest]};
 

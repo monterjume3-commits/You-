@@ -263,7 +263,7 @@ const g=svg('svg',{viewBox:'0 -10 360 320',class:'radar',role:'img','aria-label'
 g.append(...[27.5,82.5,110].map(d=>ring(d,'rweb')),...axes.map((x,i)=>{const[x2,y2]=at(i,110);return svg('line',{x1:180,y1:150,x2,y2,class:'rweb'})}),ring(x=>110*x.score,'rarea'),ring(55,'rlimit'));
 axes.forEach((x,i)=>{const[cx,cy]=at(i,110*x.score),[tx,ty]=at(i,142);
 g.append(svg('circle',{cx,cy,r:5,class:'rdot '+x.cls}),svg('text',{x:tx,y:ty,class:'rlab '+x.cls},x.mark+' '+x.name),svg('text',{x:tx,y:ty+15,class:'rnum'},x.val===null?'ไม่มีข้อมูล':x.val.toFixed(2)+(x.unit==='%'?'%':'')))});
-return h('section',{},h('h3',{},'🕸️ จุดแข็ง จุดอ่อน'),g,h('small',{},'เส้นประ = เกณฑ์ · จุดอยู่นอกเส้นประ = ผ่าน ยิ่งไกลยิ่งดี'),extra,
+return h('section',{},h('h3',{},'🕸️ จุดแข็ง จุดอ่อน'),g,h('small',{},'จุดนอกเส้นประ = ผ่านเกณฑ์ ยิ่งไกลยิ่งดี'),extra,
 h('details',{className:'rmore'},h('summary',{},'ดูสูตรและเกณฑ์'),axes.map(x=>[h('b',{},x.full),x.info])))};
 const group=(title,...rows)=>h('section',{},rows);
 const priceChart2=()=>{
@@ -313,9 +313,9 @@ h('div',{className:'rhead '+tone},h('div',{className:'rring',style:'--p:'+share+
 h('div',{},h('h2',{},x.sym),h('b',{},!total?'ข้อมูลยังไม่พอ':share>=70?'ผ่านเกณฑ์ส่วนใหญ่':share>=40?'ผ่านบางส่วน':'ผ่านเกณฑ์น้อย'),h('small',{},failed.length?'ยังไม่ผ่าน: '+failed.join(', '):total?'ผ่านครบทุกข้อที่คำนวณได้':''))),
 iv>0?'':h('div',{className:'rtiles'},tile('ราคาตอนนี้',money(p)),tile('ราคาควรซื้อ (IV)',iv===null?'–':money(Math.round(iv*(1-mos)*100)/100))),
 notes.length?h('div',{className:'plan'},h('b',{},'🔎 คุณภาพกำไร'),notes.map(t=>h('small',{},t))):'',
-radar(e===null?'':h('small',{},'Earnings Yield (กำไรเทียบราคา) '+(e/p*100).toFixed(2)+'% · ไม่นับเป็นเกณฑ์')),
+radar(e===null?'':h('small',{},'Earnings Yield '+(e/p*100).toFixed(2)+'% · ไม่นับเป็นเกณฑ์')),
 priceChart2(),sections[3],
-h('small',{},'เกณฑ์เป็นเพียงหลักคร่าวๆ แต่ละอุตสาหกรรมต่างกัน ไม่ใช่คำแนะนำซื้อขาย'))};
+h('small',{},'เกณฑ์คร่าวๆ ต่างตามธุรกิจ ไม่ใช่คำแนะนำ'))};
 f.onsubmit=ev=>{ev.preventDefault();const x={};for(const[k,v]of new FormData(f))x[k]=k==='sym'?v.trim().toUpperCase():v===''?null:+v;const i=S.stocks.findIndex(s=>s.sym===x.sym),old=S.stocks[i],d=iso();x.hist=[...(old?old.hist||[{d:'ก่อนหน้า',p:old.p}]:[]).filter(r=>r.d!==d),{d,p:x.p}].slice(-60);if(i<0)S.stocks.push(x);else S.stocks[i]={...old,...x};pick=x.sym;save()};
 const cur=S.stocks.find(s=>s.sym===pick);
 if(cur){for(const k in cur)if(f.elements[k])f.elements[k].value=cur[k]??'';if(F.slice(9,13).some(([k])=>cur[k]!=null))iv.open=true;analyze(cur)}
