@@ -113,16 +113,32 @@ function macd(a){const fast=ema(a,12),slow=ema(a,26),line=slow.map((v,i)=>fast[i
  return sig.length?{line:line.at(-1),sig:sig.at(-1)}:null}
 function technical(s){
  const c=(s.closes||[]).map(Number);
- // ข้อมูลเก่าแบบรายสัปดาห์ (ไม่มีวันที่) ใช้คำนวณไม่ได้
  if(!c.length||s.dates?.length!==c.length)return card(h('h2',{},'📊 สัญญาณเทคนิค'),h('small',{},'ยังไม่มีราคารายวัน กดอัปเดตราคาด้านบน'));
  const last=c.at(-1),s50=sma(c,50),s200=sma(c,200),r=rsi(c),m=macd(c);
- const line=(name,note,text)=>row([name,h('small',{},note)],text);
- const avg=(n,v)=>line('SMA '+n,'ค่าเฉลี่ย '+n+' วันทำการ',v===null?'ข้อมูลไม่พอ':v.toFixed(2)+(last>v?' 🟢 ราคาอยู่เหนือ':last<v?' 🔴 ราคาอยู่ต่ำกว่า':' เท่าราคา'));
- return card(h('h2',{},'📊 สัญญาณเทคนิค '+s.sym),avg(50,s50),avg(200,s200),
-  s50===null||s200===null?'':line('แนวโน้ม','SMA 50 เทียบ SMA 200',s50>s200?'🟢 ขาขึ้น':s50<s200?'🔴 ขาลง':'ทรงตัว'),
-  line('RSI 14','เกิน 70 ซื้อมาก · ต่ำกว่า 30 ขายมาก',r===null?'ข้อมูลไม่พอ':r.toFixed(1)+(r>70?' 🔴 ซื้อมาก':r<30?' 🟢 ขายมาก':' ปกติ')),
-  line('MACD (12,26,9)',m?'MACD '+m.line.toFixed(2)+' · Signal '+m.sig.toFixed(2):'',!m?'ข้อมูลไม่พอ':m.line>m.sig?'🟢 เหนือ Signal':m.line<m.sig?'🔴 ต่ำกว่า Signal':'เท่ากัน'),
-  h('small',{},'ราคาปิดถึง '+thDate(s.dates.at(-1))+' · ไม่ใช่คำแนะนำซื้อขาย'))}
+ // นับเฉพาะข้อที่มีข้อมูล: true = บวก
+ const marks=[s50===null?null:last>s50,s200===null?null:last>s200,s50===null||s200===null?null:s50>s200,m?m.line>m.sig:null].filter(x=>x!==null);
+ const ok=marks.filter(Boolean).length,n=marks.length,q=n?ok/n:0;
+ const word=!n?'ข้อมูลไม่พอ':q===1?'แข็งแรง':q>.5?'ค่อนข้างแข็งแรง':q===.5?'ก้ำกึ่ง':q>0?'ค่อนข้างอ่อนแรง':'อ่อนแรง';
+ const color=!n?'var(--mute)':q>.5?'var(--ok)':q===.5?'var(--top)':'#e5737a';
+ const above=[s50,s200].filter(v=>v!==null&&last<=v);
+ const watch=r!==null&&r>70?'RSI สูง ระวังราคาพักตัว':r!==null&&r<30?'RSI ต่ำ ถูกขายมาก แต่ยังอาจลงต่อได้':above.length?'จับตา: ราคากลับขึ้นเหนือ '+Math.max(...above).toFixed(2):m&&m.line<=m.sig?'จับตา: MACD ตัดขึ้นเหนือ Signal':s50!==null?'จับตา: ราคายังยืนเหนือ '+s50.toFixed(2)+' ได้ไหม':'';
+ const sum=h('div',{},h('small',{},'สรุปสัญญาณ'+(n?' · บวก '+ok+' จาก '+n:'')),h('b',{},word),h('small',{},watch));
+ sum.style.cssText='display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:12px;background:var(--bg);border-left:6px solid '+color;
+ sum.children[1].style.fontSize='20px';
+ const box=(name,value,note,good)=>{const e=h('div',{},h('small',{},name),h('b',{},value),h('small',{},note));
+  e.style.cssText='display:flex;flex-direction:column;min-width:0;padding:10px 12px;border-radius:12px;border:1px solid var(--line)';
+  e.children[2].style.color=good===true?'#2e8b57':good===false?'#d0505a':'var(--mute)';return e};
+ const avg=(k,v)=>box('เฉลี่ย '+k+' วัน',v===null?'-':v.toFixed(2),v===null?'ข้อมูลไม่พอ':last>v?'ราคาอยู่เหนือ':last<v?'ราคาอยู่ต่ำกว่า':'ราคาเท่ากัน',v===null||last===v?null:last>v);
+ const grid=h('div',{},avg(50,s50),avg(200,s200),
+  box('แนวโน้ม',s50===null||s200===null?'-':s50>s200?'ขาขึ้น':s50<s200?'ขาลง':'ทรงตัว','SMA 50 เทียบ 200',s50===null||s200===null||s50===s200?null:s50>s200),
+  box('MACD',m?m.line.toFixed(2):'-',!m?'ข้อมูลไม่พอ':m.line>m.sig?'เหนือ Signal':m.line<m.sig?'ต่ำกว่า Signal':'เท่า Signal',!m||m.line===m.sig?null:m.line>m.sig));
+ grid.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0';
+ const bar=h('div',{},h('span',{}));
+ bar.style.cssText='position:relative;height:6px;border-radius:9px;margin:6px 0;background:linear-gradient(90deg,var(--ok) 30%,var(--line) 30% 70%,#e5737a 70%)';
+ bar.firstChild.style.cssText='position:absolute;top:-3px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--ink);left:'+(r??50)+'%';
+ const rs=h('div',{},h('small',{},'RSI 14 · '+(r===null?'ข้อมูลไม่พอ':r.toFixed(1)+(r>70?' ซื้อมาก':r<30?' ขายมาก':' ปกติ'))),r===null?'':bar);
+ rs.style.cssText='padding:10px 12px;border-radius:12px;border:1px solid var(--line);margin-bottom:8px';
+ return card(h('h2',{},'📊 สัญญาณเทคนิค '+s.sym),sum,grid,rs,h('small',{},'ราคาปิดถึง '+thDate(s.dates.at(-1))+' · ไม่ใช่คำแนะนำซื้อขาย'))}
 PAGES['วิเคราะห์หุ้น']=()=>{const[saved,...rest]=stockPage(),s=S.stocks.find(x=>x.sym===pick)||S.stocks.find(x=>x.closes?.length>1);
  return[stockPrices(),saved,...(s?[priceChart(s),technical(s)]:[]),...rest]};
 
