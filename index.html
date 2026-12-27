@@ -80,6 +80,22 @@ small{color:var(--mute);display:block}
 .split{height:16px;background:var(--ok);border-radius:9px;overflow:hidden}.split i{display:block;height:100%;background:#ff805c}
 .catchips{display:flex;flex-wrap:wrap;gap:6px}.catchips button{border-width:2px;padding:5px 11px;font-size:13px}
 .plan{border:1px solid var(--line);border-radius:16px;padding:10px 14px;margin:8px 0;display:grid;grid-template-columns:minmax(0,1fr);gap:4px}.card .hero{margin:8px 0}.card .stats{margin:8px 0}
+/* stock-ui */.stockform{gap:0;padding:6px}
+.stockform h2{font-size:1rem}
+.shead{display:flex;align-items:center;gap:10px;width:100%;border:0;border-radius:14px;padding:8px;text-align:left;white-space:normal}
+.sicon{flex:none;width:40px;height:40px;display:grid;place-items:center;border-radius:14px;background:var(--top)}
+.stitle{flex:1;min-width:0}.stitle small{font-size:12px;font-weight:400}
+.sarrow{flex:none;font-size:13px;border:1px solid var(--line);border-radius:99px;padding:4px 12px;background:var(--bg)}
+.sbody{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:8px 8px 6px}.sbody[hidden]{display:none}
+.sbody fieldset,.siv{border:1px solid var(--line);border-radius:16px;margin:0;padding:8px 10px 12px;min-width:0}
+.sbody legend{font-weight:600;font-size:14px;padding:0 6px}
+.siv summary{cursor:pointer;font-weight:600;font-size:14px;padding-top:2px}.siv[open] summary{margin-bottom:8px}
+.sgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 8px}
+.sgrid label{display:flex;flex-direction:column;justify-content:space-between;gap:3px;min-width:0}
+.sgrid small{font-size:12px;line-height:1.45}
+.sbody input{width:100%;border-radius:12px;background:var(--bg)}
+.sbody input:focus{outline:0;border-color:var(--top);box-shadow:0 0 0 3px var(--line)}
+.sbody>.main{padding:11px;border-radius:14px;font-size:16px}
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
@@ -99,7 +115,7 @@ const iso=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).t
 const S={tx:load('tx',[]),budget:load('budget',{}),loans:load('loans',[]),goals:load('goals',[]),stocks:load('stocks',[]),assets:load('assets',[]),recur:load('recur',[]),worth:load('worth',{}),nw:load('nw',[]),debts:load('debts',[]),debtExtra:load('debtExtra',[])};
 const OLD={'อาหาร':0,'เดินทาง':1,'ที่พักและบิล':2,'ช้อปปิ้ง':4};
 S.tx.forEach(t=>{t.d=t.d||iso();const list=C[t.type];if(String(t.cat).startsWith('🏷️ '))addCat(t.type,t.cat);if(!list.includes(t.cat))t.cat=(t.type==='out'?list[OLD[t.cat]]:list.find(c=>c.endsWith(t.cat)))||list.at(-1)});
-let editing=null,editLoan=null,editGoal=null,allStocks=false,marked=null,pick='',tab=0,year=+iso().slice(0,4),month=+iso().slice(5,7);
+let editing=null,editLoan=null,editGoal=null,allStocks=false,stockOpen=null,ivOpen=false,marked=null,pick='',tab=0,year=+iso().slice(0,4),month=+iso().slice(5,7);
 const money=n=>n.toLocaleString('th-TH',{maximumFractionDigits:2})+' บาท';
 const sum=a=>a.reduce((s,t)=>s+Math.round(t.amt*100),0)/100;
 function h(tag,attrs,...kids){const e=document.createElement(tag);Object.assign(e,attrs);e.append(...kids.flat());return e}
@@ -177,7 +193,20 @@ return[...S.goals.map((g,i)=>{const add=h('input',{type:'number',step:'0.01',pla
 const F=[['p','ราคาหุ้น (บาท)'],['e','กำไรต่อหุ้น EPS ย้อนหลัง 1 ปี'],['b','มูลค่าทางบัญชีต่อหุ้น BVPS'],['v','เงินปันผลต่อหุ้นต่อปี'],['g','กำไรโตต่อปี (%)'],['de','หนี้สินต่อทุน D/E (เท่า)'],['q','จำนวนหุ้นที่ถือ'],['c','ต้นทุนเฉลี่ยต่อหุ้น (ถ้าถืออยู่)'],['t','ราคาที่อยากซื้อ (ไว้ติดตาม)'],
 ['oe','IV: กำไรของเจ้าของต่อหุ้น (เว้นว่าง = ใช้ EPS)'],['r','IV: ผลตอบแทนที่ต้องการ % (เว้นว่าง = 10)'],['tg','IV: โตระยะยาวหลังปีที่ 10 % (เว้นว่าง = 3)'],['mos','IV: ส่วนเผื่อความปลอดภัย % (เว้นว่าง = 30)']];
 const result=h('div',{className:'card'},h('small',{},'กรอกตัวเลขแล้วกดคำนวณ ช่องที่ไม่มีข้อมูลเว้นว่างได้'));
-const f=h('form',{},h('h2',{},'วิเคราะห์หุ้น'),h('input',{name:'sym',required:true,maxLength:12,placeholder:'ชื่อหุ้น เช่น PTT',ariaLabel:'ชื่อหุ้น'}),F.map(([name,label])=>h('label',{},h('small',{},label),h('input',{name,type:'number',step:'any',required:name==='p',min:name==='p'?'0.01':'',style:'width:100%'}))),h('button',{className:'main'},'คำนวณ'));
+// ช่องกรอกพับเก็บได้ สลับเฉพาะการแสดงผล ค่าที่พิมพ์ค้างไว้ไม่หาย
+if(stockOpen===null)stockOpen=!S.stocks.length;
+const box=([name,label])=>h('label',{},h('small',{},label),h('input',{name,type:'number',step:'any',required:name==='p',min:name==='p'?'0.01':''}));
+const group=(title,list)=>h('fieldset',{},h('legend',{},title),h('div',{className:'sgrid'},list.map(box)));
+const iv=h('details',{className:'siv',open:ivOpen},h('summary',{},'🧮 ตั้งค่า IV แบบบัฟเฟตต์ (ไม่บังคับ)'),h('div',{className:'sgrid'},F.slice(9).map(box)));
+iv.ontoggle=()=>{ivOpen=iv.open};
+const sbody=h('div',{className:'sbody',id:'stockbody'},h('input',{name:'sym',required:true,maxLength:12,placeholder:'🔍 ชื่อหุ้น เช่น PTT',ariaLabel:'ชื่อหุ้น'}),group('📋 ข้อมูลหุ้น',F.slice(0,6)),group('💼 พอร์ตของฉัน',F.slice(6,9)),iv,h('button',{className:'main'},'คำนวณ'));
+const hint=h('small',{}),arrow=h('span',{className:'sarrow'});
+const head=btn('',()=>{stockOpen=!stockOpen;fold()},'shead');
+head.append(h('span',{className:'sicon'},'📝'),h('span',{className:'stitle'},h('b',{},'วิเคราะห์หุ้น'),hint),arrow);
+head.setAttribute('aria-controls','stockbody');
+const fold=()=>{sbody.hidden=!stockOpen;head.setAttribute('aria-expanded',stockOpen);arrow.textContent=stockOpen?'ซ่อน ▴':'แสดง ▾';hint.textContent=stockOpen?'ช่องที่ไม่มีข้อมูลเว้นว่างได้':'แตะเพื่อกรอกหรือแก้ไขตัวเลข'+(pick?' · '+pick:'')};
+const f=h('form',{className:'stockform'},h('h2',{},head),sbody);
+fold();
 const analyze=x=>{const{p,e,b,v,g,de}=x,pe=e>0?p/e:null;
 const base=x.oe??e,r=(x.r??10)/100,tg=(x.tg??3)/100,mos=(x.mos??30)/100;
 let iv=null;
@@ -201,7 +230,7 @@ h('small',{},'เกณฑ์เป็นเพียงหลักคร่า
 const n=(k)=>result.textContent.split(k).length-1,ok=n('✅');result.prepend(h('h2',{},x.sym+': ผ่าน '+ok+' จาก '+(ok+n('⚠'))+' เกณฑ์ที่คำนวณได้'))};
 f.onsubmit=ev=>{ev.preventDefault();const x={};for(const[k,v]of new FormData(f))x[k]=k==='sym'?v.trim().toUpperCase():v===''?null:+v;const i=S.stocks.findIndex(s=>s.sym===x.sym),old=S.stocks[i],d=iso();x.hist=[...(old?old.hist||[{d:'ก่อนหน้า',p:old.p}]:[]).filter(r=>r.d!==d),{d,p:x.p}].slice(-60);if(i<0)S.stocks.push(x);else S.stocks[i]={...old,...x};pick=x.sym;save()};
 const cur=S.stocks.find(s=>s.sym===pick);
-if(cur){for(const k in cur)if(f.elements[k])f.elements[k].value=cur[k]??'';analyze(cur)}
+if(cur){for(const k in cur)if(f.elements[k])f.elements[k].value=cur[k]??'';if(F.slice(9).some(([k])=>cur[k]!=null))iv.open=true;analyze(cur)}
 let filled=!!cur;
 f.elements.sym.onchange=()=>{const n=f.elements.sym.value.trim().toUpperCase();if(S.stocks.some(s=>s.sym===n)){pick=n;render()}else if(filled){filled=false;F.forEach(([k])=>f.elements[k].value='');result.replaceChildren(h('small',{},'หุ้นใหม่ กรอกตัวเลขแล้วกดคำนวณ'))}};
 const chips=h('div',{className:'months chips'},
