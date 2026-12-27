@@ -1,0 +1,122 @@
+name: Build APK
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/apk.yml']
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.7'}
+      - name: Create Android project
+        run: |
+          set -e
+          export URL="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/"
+          J=android/app/src/main/java/app/moneybook
+          mkdir -p $J android/app/src/main/res/mipmap-xxxhdpi
+          sudo apt-get update -qq && sudo apt-get install -y -qq librsvg2-bin
+          rsvg-convert -w 192 -h 192 icon.svg -o android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+
+          cat > android/settings.gradle <<'G'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = 'moneybook'
+          include ':app'
+          G
+
+          cat > android/app/build.gradle <<G
+          plugins { id 'com.android.application' version '8.5.2' }
+          android {
+            namespace 'app.moneybook'
+            compileSdk 34
+            defaultConfig {
+              applicationId 'app.moneybook'
+              minSdk 24
+              targetSdk 34
+              versionCode ${GITHUB_RUN_NUMBER}
+              versionName '1.${GITHUB_RUN_NUMBER}'
+            }
+          }
+          G
+
+          cat > android/app/src/main/AndroidManifest.xml <<'X'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.INTERNET"/>
+            <application android:label="สมุดเงิน" android:icon="@mipmap/ic_launcher"
+                android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+              <activity android:name=".MainActivity" android:exported="true"
+                  android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
+                  android:windowSoftInputMode="adjustResize">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          X
+
+          cat > $J/MainActivity.java <<J
+          package app.moneybook;
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.webkit.*;
+
+          public class MainActivity extends Activity {
+            private WebView web;
+            private ValueCallback<Uri[]> pick;
+
+            @Override protected void onCreate(Bundle state) {
+              super.onCreate(state);
+              web = new WebView(this);
+              setContentView(web);
+              WebSettings s = web.getSettings();
+              s.setJavaScriptEnabled(true);
+              s.setDomStorageEnabled(true);
+              final String home = Uri.parse("$URL").getHost();
+              web.setWebViewClient(new WebViewClient() {
+                @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                  if (home.equals(r.getUrl().getHost())) return false;
+                  try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); } catch (Exception e) {}
+                  return true;
+                }
+              });
+              web.setWebChromeClient(new WebChromeClient() {
+                @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                  if (pick != null) pick.onReceiveValue(null);
+                  pick = cb;
+                  try { startActivityForResult(p.createIntent(), 1); } catch (Exception e) { pick = null; return false; }
+                  return true;
+                }
+              });
+              web.loadUrl("$URL");
+            }
+
+            @Override protected void onActivityResult(int req, int res, Intent data) {
+              if (req == 1 && pick != null) {
+                pick.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));
+                pick = null;
+              }
+            }
+
+            @Override public void onBackPressed() {
+              if (web.canGoBack()) web.goBack(); else super.onBackPressed();
+            }
+          }
+          J
+      - name: Build
+        run: gradle -p android assembleDebug --no-daemon
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk moneybook.apk
+          gh release create "apk-${GITHUB_RUN_NUMBER}" moneybook.apk --title "APK ${GITHUB_RUN_NUMBER}" --notes "สมุดเงิน"
