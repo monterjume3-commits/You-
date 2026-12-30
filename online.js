@@ -208,14 +208,17 @@ function scanner(){
    h('span',{className:'end'},h('b',{},kind==='score'?x.ok+'/'+x.n:kind==='div'?x.dy.toFixed(1)+'%':'⚠️'),h('small',{},kind==='score'?'ผ่านเกณฑ์':kind==='div'?'ปันผล':'ควรเช็ก')))};
  // แท็บป้ายเตือนแยกตามสาเหตุ หุ้นหนึ่งตัวอยู่กลุ่มเดียว
  const hiDy=x=>x.dy>12,loPe=x=>x.pe>0&&x.pe<4,loLiq=x=>x.liq!=null&&x.liq<1e6,many=x=>hiDy(x)+loPe(x)+loLiq(x);
+ // แสดง 10 ตัวก่อน ที่เหลือกดปุ่มเพื่อดู
+ let left=window.warnAll?Infinity:10;
  const rows=kind!=='warn'?list.map(rank):[['💰 ปันผลสูงผิดปกติ',x=>many(x)===1&&hiDy(x)],['📉 P/E ต่ำผิดปกติ',x=>many(x)===1&&loPe(x)],['💧 สภาพคล่องต่ำ',x=>many(x)===1&&loLiq(x)],['❗ เข้าหลายข้อ',x=>many(x)>1]].flatMap(([name,is])=>{
-  const g=list.filter(is);return g.length?[h('h3',{},name+' ('+g.length+' ตัว)'),...g.map(rank)]:[]});
+  const g=list.filter(is);const part=g.slice(0,left);left-=part.length;return part.length?[h('h3',{},name+' ('+g.length+' ตัว)'),...part.map(rank)]:[]});
+ const more=kind==='warn'&&list.length>10?btn(window.warnAll?'ย่อเหลือ 10 ตัว ▴':'ดูเพิ่มอีก '+(list.length-10)+' ตัว ▾',()=>{window.warnAll=!window.warnAll;drawScan()},'main'):'';
  const progress=scanning?[h('progress',{max:total,value:done}),h('small',{},'กำลังสแกน '+done+'/'+total+' ตัว เปิดแอปค้างไว้')]:'';
  b.textContent=scanning?'กำลังสแกน':'🔄 สแกนใหม่';
  const c=card(h('div',{className:'head'},h('h2',{},'🏆 อันดับหุ้น'),b),
   h('small',{},saved?'ข้อมูลวันที่ '+thDate(saved.d)+' · สแกนได้ '+saved.count+' ตัว':'ยังไม่เคยสแกน'),tabs,kinds,progress,
   h('small',{},{score:'10 อันดับที่ผ่านเกณฑ์มากสุด',div:'10 อันดับปันผลย้อนหลัง 1 ปี',warn:'ตัวที่ตัวเลขผิดปกติ แยกตามสาเหตุ'}[kind]),
-  rows.length?rows:h('p',{},saved?'ไม่มีหุ้นในหมวดนี้':'กด "สแกนใหม่" เพื่อเริ่ม'),h('small',{},scanMsg),
+  rows.length?rows:h('p',{},saved?'ไม่มีหุ้นในหมวดนี้':'กด "สแกนใหม่" เพื่อเริ่ม'),more,h('small',{},scanMsg),
   saved?.lack?.length?h('details',{},h('summary',{},'ข้อมูลไม่พอ '+saved.lack.length+' ตัว'),saved.lack.slice(0,30).join(', ')+(saved.lack.length>30?' …':'')+' · กรอกตัวเลขเองในฟอร์มวิเคราะห์หุ้น แล้วสแกนใหม่'):'',
   h('small',{},'คัดจากรายชื่อในแอปเท่านั้น ไม่ใช่คำแนะนำซื้อขาย'));
  c.id='scan';c.classList.add('scan');return c}
