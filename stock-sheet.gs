@@ -6,7 +6,7 @@ const TOKEN = 'รหัสจะถูกใส่อัตโนมัติ';
 
 function getFinance(s, ccy, cache) {
   const now = Math.floor(Date.now() / 1000);
-  const types = 'annualBasicEPS,annualDilutedEPS,annualNetIncomeCommonStockholders,annualStockholdersEquity,annualCommonStockEquity,annualShareIssued,annualTotalLiabilitiesNetMinorityInterest,annualOrdinarySharesNumber';
+  const types = 'annualBasicEPS,annualDilutedEPS,annualNetIncomeCommonStockholders,annualStockholdersEquity,annualCommonStockEquity,annualShareIssued,annualTotalLiabilitiesNetMinorityInterest,annualOrdinarySharesNumber,annualOperatingCashFlow,annualFreeCashFlow,annualCashDividendsPaid';
   const r = UrlFetchApp.fetch('https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/' + encodeURIComponent(s) + '?type=' + types + '&period1=' + (now - 6 * 365 * 86400) + '&period2=' + now, { muteHttpExceptions: true });
   if (r.getResponseCode() !== 200) { Logger.log(s + ' งบ: HTTP ' + r.getResponseCode()); return {}; }
   const series = {};
@@ -44,6 +44,15 @@ function getFinance(s, ccy, cache) {
     if (past.length > 1) out.ea = round(past.reduce((a, v) => a + v, 0) / past.length * rate);
     if (prev > 0) out.g = round((now1 - prev) / prev * 100);
   }
+  // จำนวนปีที่มีงบกำไร และจำนวนปีที่ไม่มีกำไร
+  if (dates.length) { out.ny = dates.length; out.loss = dates.filter(d => eps[d] <= 0).length; }
+  // กระแสเงินสดปีล่าสุด ใช้เฉพาะเมื่อเป็นรอบเดียวกับงบ
+  const same = k => { const v = last(k); return v && v.asOfDate === first.asOfDate ? val(v) : null; };
+  out.ocf = same('annualOperatingCashFlow');
+  out.fcf = same('annualFreeCashFlow');
+  out.ni = same('annualNetIncomeCommonStockholders');
+  const paid = same('annualCashDividendsPaid');
+  out.dp = paid === null ? null : Math.abs(paid);
   if (eq && sh > 0) out.b = round(val(eq) / sh * rate);
   if (eq && debt !== null && val(eq) > 0) out.de = round(debt / val(eq));
   return out;
@@ -76,6 +85,17 @@ function getRate(ccy, cache) {
   return rate;
 }
 
+// จ่ายปันผลติดต่อกันกี่ปี (นับปีปฏิทินที่จบแล้ว ย้อนได้ไม่เกิน 10 ปี)
+function divYears(y) {
+  const d = getChart(y, 'range=10y&interval=1mo&events=div');
+  if (!d) return null;
+  const paid = {};
+  Object.values((d.events || {}).dividends || {}).forEach(x => paid[new Date(x.date * 1000).getUTCFullYear()] = true);
+  let year = new Date().getUTCFullYear() - 1, n = 0;
+  while (paid[year - n]) n++;
+  return n;
+}
+
 // คีย์อยู่หลังบ้านเท่านั้น ห้ามใส่คีย์จริงในไฟล์บน GitHub
 const FINNHUB_KEY = '';
 
@@ -101,7 +121,7 @@ function getData(symbols) {
   const since = Date.now() / 1000 - 365 * 86400;
   const cache = CacheService.getScriptCache();
   symbols.forEach(s => {
-    const hit = cache.get('v6:' + s);
+    const hit = cache.get('v7:' + s);
     if (hit) { const c = JSON.parse(hit); prices[s] = c.price; info[s] = c.info; return; }
     const y = toYahoo(s);
     if (!y) return;
@@ -118,15 +138,24 @@ function getData(symbols) {
       info[s].closes.push(thb(v));
       info[s].dates.push(new Date((d.timestamp[i] + 7 * 3600) * 1000).toISOString().slice(0, 10));
     });
+    // สภาพคล่อง: มูลค่าซื้อขายเฉลี่ย 60 วันทำการล่าสุด (บาท)
+    const q = d.indicators.quote[0];
+    const traded = q.close.map((v, i) => v > 0 && q.volume && q.volume[i] != null ? v * q.volume[i] * rate : null).filter(v => v !== null).slice(-60);
+    if (traded.length >= 20) info[s].liq = Math.round(traded.reduce((a, v) => a + v, 0) / traded.length);
+    try {
+      let n = cache.get('dy:' + s);
+      if (n === null) { n = divYears(y); if (n !== null) cache.put('dy:' + s, String(n), 21600); }
+      if (n !== null) info[s].dyr = Number(n);
+    } catch (err) { Logger.log(s + ' ปันผลย้อนหลัง: ' + err); }
     try {
       // งบการเงินเปลี่ยนไม่บ่อย เก็บไว้ 6 ชั่วโมง
-      let f = JSON.parse(cache.get('fin2:' + s) || 'null');
-      if (!f) { f = getFinance(y, ccy, cache); if (f.asof) cache.put('fin2:' + s, JSON.stringify(f), 21600); }
+      let f = JSON.parse(cache.get('fin3:' + s) || 'null');
+      if (!f) { f = getFinance(y, ccy, cache); if (f.asof) cache.put('fin3:' + s, JSON.stringify(f), 21600); }
       Object.assign(info[s], f);
     } catch (err) { Logger.log(s + ' งบ: ' + err); }
     const us = s.indexOf('US:') === 0;
     try { if (us) addFinnhub(s.slice(3), info[s], rate, cache); } catch (err) { Logger.log(s + ' Finnhub: ' + err); }
-    if (!(us && info[s].b == null)) cache.put('v6:' + s, JSON.stringify({ price: prices[s], info: info[s] }), 60);
+    if (!(us && info[s].b == null)) cache.put('v7:' + s, JSON.stringify({ price: prices[s], info: info[s] }), 60);
   });
   return { prices, info };
 }

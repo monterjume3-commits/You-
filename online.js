@@ -80,7 +80,7 @@ function stockPrices(){
   try{const u=new URL(url.value.trim());u.searchParams.set('symbols',S.stocks.map(s=>s.sym).join(','));
    const r=await(await fetch(u)).json();if(r.error)throw new Error(r.error);
    const d=iso(),miss=[],before=JSON.stringify(S.stocks);
-   S.stocks.forEach(s=>{const p=r.prices[s.sym];if(!p){miss.push(s.sym);return}s.hist=[...(s.hist||[{d:'ก่อนหน้า',p:s.p}]).filter(x=>x.d!==d),{d,p}].slice(-60);s.p=p;const i=r.info?.[s.sym];if(i){if(i.div>0)s.v=i.div;s.ccy=i.ccy;s.rate=i.rate;s.native=i.native;s.h52=i.high;s.l52=i.low;s.closes=i.closes;s.dates=i.dates;for(const k of ['e','b','de','g','ep','ea'])if(i[k]!=null)s[k]=i[k];s.asof=i.asof}});
+   S.stocks.forEach(s=>{const p=r.prices[s.sym];if(!p){miss.push(s.sym);return}s.hist=[...(s.hist||[{d:'ก่อนหน้า',p:s.p}]).filter(x=>x.d!==d),{d,p}].slice(-60);s.p=p;const i=r.info?.[s.sym];if(i){if(i.div>0)s.v=i.div;s.ccy=i.ccy;s.rate=i.rate;s.native=i.native;s.h52=i.high;s.l52=i.low;s.closes=i.closes;s.dates=i.dates;for(const k of ['e','b','de','g','ep','ea','ny','loss','ocf','ni','fcf','dp','dyr','liq'])if(i[k]!=null)s[k]=i[k];s.asof=i.asof}});
    put('stockAt',new Date().toLocaleTimeString('th-TH'));
    if(b.dataset.quiet){if(JSON.stringify(S.stocks)!==before){try{localStorage.setItem('stocks',JSON.stringify(S.stocks))}catch(e){}window.cloudChanged?.();if(!document.activeElement?.matches('input,select,textarea'))render()}}else{save();alert(miss.length?'ไม่พบราคา: '+miss.join(', '):'อัปเดตราคาแล้ว')}}
   catch(e){st.textContent='ดึงราคาไม่สำเร็จ: '+e.message}
@@ -177,7 +177,7 @@ async function scan(){
  // หุ้นที่มีป้ายเตือนอยู่แท็บป้ายเตือนที่เดียว ไม่ซ้ำกับตามเกณฑ์และปันผล
  const lists={score:ranked.filter(x=>!warnings(x)),div:scored.filter(x=>x.dy>0&&!warnings(x)).sort(byDy),warn:scored.filter(x=>warnings(x)).sort(byDy)};
  const top=want=>Object.fromEntries(Object.entries(lists).map(([k,l])=>[k,l.filter(x=>abroad(x.sym)===want).slice(0,k==='warn'?undefined:10).map(x=>({...x,data:found.find(s=>s.sym===x.sym)}))]));
- if(scored.length)put('scan5',{d:iso(),th:top(false),world:top(true),count:found.length,size:list.length,lack});
+ if(scored.length)put('scan6',{d:iso(),th:top(false),world:top(true),count:found.length,size:list.length,lack});
  scanMsg=(scored.length?'':'ยังจัดอันดับไม่ได้ ')+(failed?'ดึงไม่สำเร็จ '+failed+' ตัว':'');
  scanning=false;drawScan()}
 // เติมตัวที่ยังขาด: ลอง Yahoo ซ้ำทีละชุด แล้วใช้ Finnhub กับหุ้นอเมริกา
@@ -192,7 +192,7 @@ async function fill(link,found){
    part.forEach(x=>Object.assign(x,r.info?.[x.sym]))}catch(e){}}
 }
 function scanner(){
- const saved=get('scan5'),b=btn(scanning?'กำลังสแกน':'🔄 สแกนใหม่',scan,'main');b.disabled=scanning;
+ const saved=get('scan6'),b=btn(scanning?'กำลังสแกน':'🔄 สแกนใหม่',scan,'main');b.disabled=scanning;
  const tabs=h('div',{className:'seg'},[['th','🇹🇭 หุ้นไทย'],['world','🌏 ต่างประเทศ']].map(([k,n])=>btn(n,()=>{area=k;drawScan()},area===k?'on':'')));
   const kinds=h('div',{className:'seg three'},[['score','🏆 ตามเกณฑ์'],['div','💰 ปันผล'],['warn','⚠️ ป้ายเตือน']].map(([k,n])=>btn(n,()=>{kind=k;drawScan()},kind===k?'on':'')));
  const list=saved?.[area]?.[kind]||[];
@@ -203,12 +203,12 @@ function scanner(){
     const{div,...s}=x.data;if(!S.stocks.some(y=>y.sym===s.sym))S.stocks.push(s);pick=s.sym;save();scrollTo(0,0)}},
    h('span',{className:'no'},i+1),
    h('span',{},h('b',{},x.sym),h('small',{},money(x.data.p)),
-    h('span',{className:'chips'},chip('P/E '+(x.pe?x.pe.toFixed(1):'-'),x.pe>0&&x.pe<4),chip('ปันผล '+(x.dy!=null?x.dy.toFixed(1)+'%':'-'),x.dy>12)),
+    h('span',{className:'chips'},chip('P/E '+(x.pe?x.pe.toFixed(1):'-'),x.pe>0&&x.pe<4),chip('ปันผล '+(x.dy!=null?x.dy.toFixed(1)+'%':'-'),x.dy>12),x.liq!=null&&x.liq<1e6?chip('สภาพคล่องต่ำ',true):''),
     kind==='score'?h('span',{className:'bar'},fill):''),
    h('span',{className:'end'},h('b',{},kind==='score'?x.ok+'/'+x.n:kind==='div'?x.dy.toFixed(1)+'%':'⚠️'),h('small',{},kind==='score'?'ผ่านเกณฑ์':kind==='div'?'ปันผล':'ควรเช็ก')))};
  // แท็บป้ายเตือนแยกตามสาเหตุ หุ้นหนึ่งตัวอยู่กลุ่มเดียว
- const hiDy=x=>x.dy>12,loPe=x=>x.pe>0&&x.pe<4;
- const rows=kind!=='warn'?list.map(rank):[['💰 ปันผลสูงผิดปกติ',x=>hiDy(x)&&!loPe(x)],['📉 P/E ต่ำผิดปกติ',x=>loPe(x)&&!hiDy(x)],['❗ เข้าทั้งสองข้อ',x=>hiDy(x)&&loPe(x)]].flatMap(([name,is])=>{
+ const hiDy=x=>x.dy>12,loPe=x=>x.pe>0&&x.pe<4,loLiq=x=>x.liq!=null&&x.liq<1e6,many=x=>hiDy(x)+loPe(x)+loLiq(x);
+ const rows=kind!=='warn'?list.map(rank):[['💰 ปันผลสูงผิดปกติ',x=>many(x)===1&&hiDy(x)],['📉 P/E ต่ำผิดปกติ',x=>many(x)===1&&loPe(x)],['💧 สภาพคล่องต่ำ',x=>many(x)===1&&loLiq(x)],['❗ เข้าหลายข้อ',x=>many(x)>1]].flatMap(([name,is])=>{
   const g=list.filter(is);return g.length?[h('h3',{},name+' ('+g.length+' ตัว)'),...g.map(rank)]:[]});
  const progress=scanning?[h('progress',{max:total,value:done}),h('small',{},'กำลังสแกน '+done+'/'+total+' ตัว เปิดแอปค้างไว้')]:'';
  b.textContent=scanning?'กำลังสแกน':'🔄 สแกนใหม่';
@@ -220,7 +220,7 @@ function scanner(){
   h('small',{},'คัดจากรายชื่อในแอปเท่านั้น ไม่ใช่คำแนะนำซื้อขาย'));
  c.id='scan';c.classList.add('scan');return c}
 // สแกนเองวันละครั้งเมื่อเปิดแอป
-setTimeout(()=>{if(navigator.onLine&&(cfg.stockUrl||get('stockUrl'))&&(get('scan5')?.d!==iso()||get('scan5')?.size!==symbolsOf(UNIVERSE).length))scan()},3000);
+setTimeout(()=>{if(navigator.onLine&&(cfg.stockUrl||get('stockUrl'))&&(get('scan6')?.d!==iso()||get('scan6')?.size!==symbolsOf(UNIVERSE).length))scan()},3000);
 PAGES['วิเคราะห์หุ้น']=()=>{const[saved,...rest]=stockPage(),s=S.stocks.find(x=>x.sym===pick)||S.stocks.find(x=>x.closes?.length>1);
  return[stockPrices(),scanner(),saved,...(s?[priceChart(s),technical(s)]:[]),...rest]};
 

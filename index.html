@@ -314,6 +314,9 @@ h('div',{},h('h2',{},x.sym),h('b',{},!total?'ข้อมูลยังไม�
 iv>0?'':h('div',{className:'rtiles'},tile('ราคาตอนนี้',money(p)),tile('ราคาควรซื้อ (IV)',iv===null?'–':money(Math.round(iv*(1-mos)*100)/100))),
 notes.length?h('div',{className:'plan'},h('b',{},'🔎 คุณภาพกำไร'),notes.map(t=>h('small',{},t))):'',
 radar(e===null?'':h('small',{},'Earnings Yield '+(e/p*100).toFixed(2)+'% · ไม่นับเป็นเกณฑ์')),
+(()=>{const s={...S.stocks.find(y=>y.sym===x.sym),...x},n=normEps(s),list=extraChecks(s,n>0?p/n:null,sectorPE([]));
+return h('section',{},h('h3',{},'🔍 ตรวจเพิ่ม'),list.map(([t,ok])=>h('div',{},(ok===null?'– ':ok?'✅ ':'❌ ')+t)),
+h('small',{},(s.liq!=null?'ซื้อขายเฉลี่ยวันละ '+money(Math.round(s.liq))+(s.liq<1e6?' ⚠️ สภาพคล่องต่ำ':''):'ยังไม่มีข้อมูลสภาพคล่อง')+' · ข้อเหล่านี้นับรวมในหน้าอันดับและเปรียบเทียบ'))})(),
 priceChart2(),sections[3],
 h('small',{},'เกณฑ์คร่าวๆ ต่างตามธุรกิจ ไม่ใช่คำแนะนำ'))};
 f.onsubmit=ev=>{ev.preventDefault();const x={};for(const[k,v]of new FormData(f))x[k]=k==='sym'?v.trim().toUpperCase():v===''?null:+v;const i=S.stocks.findIndex(s=>s.sym===x.sym),old=S.stocks[i],d=iso();x.hist=[...(old?old.hist||[{d:'ก่อนหน้า',p:old.p}]:[]).filter(r=>r.d!==d),{d,p:x.p}].slice(-60);if(i<0)S.stocks.push(x);else S.stocks[i]={...old,...x};pick=x.sym;save()};
@@ -496,11 +499,30 @@ l.paid=now;save()}
 function normEps(s){return s.e==null?s.e:s.e-(s.one||0)}
 // ธนาคาร การเงิน ประกัน: หนี้สูงตามลักษณะธุรกิจ จึงไม่ใช้เกณฑ์ D/E
 const FINANCE=new Set('BBL KBANK KTB SCB TTB TISCO KKP CIMBT LHFG TCAP KTC MTC SAWAD TIDLOR AEONTS ASK THANI MICRO SAK TK BLA TLI TIPH BKI THRE THREL AYUD US:JPM US:BAC US:WFC US:C US:GS US:MS US:AXP US:BLK HK:0005 HK:0939 HK:1398 HK:1299 HK:2318 JP:8306'.split(' '));
-const warnings=x=>[x.dy>12?'ปันผลสูงผิดปกติ':'',x.pe>0&&x.pe<4?'P/E ต่ำผิดปกติ':''].filter(Boolean).join(' · ');
-function scoreStocks(arr){return arr.map(s=>{const{p,b,v,g,de}=s,e=normEps(s),pe=e>0?p/e:null,r=(s.r??10)/100,tg=(s.tg??3)/100;
-const c=[pe===null?null:pe<=15,b>0?p/b<=1.5:null,e!=null&&b>0?e/b>=.15:null,v!=null?v/p>=.03:null,pe&&g>0?pe/g<=1:null,de!=null&&!FINANCE.has(s.sym)?de>=0&&de<=2:null,e>0&&b>0?Math.sqrt(22.5*e*b)>=p:null,e>0&&v!=null?v/e<=.7:null,v>0&&r>tg?v*(1+tg)/(r-tg)>=p:null].filter(x=>x!==null);
+const warnings=x=>[x.dy>12?'ปันผลสูงผิดปกติ':'',x.pe>0&&x.pe<4?'P/E ต่ำผิดปกติ':'',x.liq!=null&&x.liq<1e6?'สภาพคล่องต่ำ':''].filter(Boolean).join(' · ');
+// กลุ่มธุรกิจ (เฉพาะหุ้นหลัก ตัวที่ไม่อยู่ในรายการจะไม่เทียบกลุ่ม)
+const SECTORS={'ธนาคาร':'BBL KBANK KTB SCB TTB TISCO KKP CIMBT LHFG US:JPM US:BAC US:WFC US:C HK:0005 HK:0939 HK:1398 JP:8306','สินเชื่อ':'KTC MTC SAWAD TIDLOR AEONTS ASK THANI MICRO SAK','ประกัน':'BLA TLI TIPH BKI THRE THREL AYUD HK:1299 HK:2318','พลังงานน้ำมัน':'PTT PTTEP TOP BCP SPRC IRPC ESSO OR PTG SUSCO US:XOM US:CVX US:COP HK:0883','ไฟฟ้า':'GULF GPSC RATCH EGCO BGRIM GUNKUL BCPG CKP SPCG SSP TPCH BPP US:NEE US:DUK US:SO','สื่อสาร':'ADVANC TRUE THCOM US:T US:VZ US:CMCSA HK:0941 JP:9432','ค้าปลีก':'CPALL CPAXT CRC HMPRO GLOBAL DOHOME COM7 BJC US:WMT US:COST US:TGT US:HD US:LOW','อาหารเครื่องดื่ม':'CPF TU CBG OSP ICHI M GFPT TFG TVO SAPPE MALEE US:KO US:PEP','โรงพยาบาล':'BDMS BH BCH CHG PR9 EKH VIBHA','อสังหา':'AP SPALI LH QH SIRI PSH ORI SC LPN NOBLE LALIN','นิคมอุตสาหกรรม':'WHA AMATA AMATAV','รับเหมา':'CK STEC ITD SEAFCO PYLON UNIQ','วัสดุก่อสร้าง':'SCC SCCC TPIPL DRT TASCO','ปิโตรเคมีบรรจุภัณฑ์':'PTTGC IVL SCGP','อิเล็กทรอนิกส์':'DELTA HANA KCE SVI CCET','ขนส่ง':'AOT BEM BTS AAV PRM PSL TTA RCL','เทคโนโลยี':'US:AAPL US:MSFT US:GOOGL US:META US:ORCL US:CRM US:ADBE US:IBM US:CSCO','ชิป':'US:NVDA US:AVGO US:AMD US:INTC US:QCOM US:TXN US:MU','ยาและสุขภาพ':'US:JNJ US:PFE US:MRK US:ABBV US:LLY US:BMY US:ABT US:TMO'};
+const SECTOR={};Object.entries(SECTORS).forEach(([k,v])=>v.split(' ').forEach(s=>SECTOR[s]=k));
+// ค่ากลาง P/E ของแต่ละกลุ่ม จำจากการสแกนรอบใหญ่ล่าสุด
+function sectorPE(arr){
+ if(arr.length<100){try{return JSON.parse(localStorage.getItem('secpe'))||{}}catch(e){return{}}}
+ const g={};arr.forEach(s=>{const e=normEps(s);if(e>0&&s.p>0&&SECTOR[s.sym])(g[SECTOR[s.sym]]=g[SECTOR[s.sym]]||[]).push(s.p/e)});
+ const out={};Object.entries(g).forEach(([k,v])=>{if(v.length<4)return;v.sort((a,b)=>a-b);const m=v.length>>1;out[k]=v.length%2?v[m]:(v[m-1]+v[m])/2});
+ try{localStorage.setItem('secpe',JSON.stringify(out))}catch(e){}
+ return out}
+// เกณฑ์เพิ่ม: true ผ่าน, false ไม่ผ่าน, null ไม่มีข้อมูล
+function extraChecks(s,pe,med){
+ const fin=FINANCE.has(s.sym),m=med[SECTOR[s.sym]];
+ return[['ไม่มีปีที่ขาดทุน',s.ny>=3?s.loss===0:null],
+  ['กำไรไม่ต่ำกว่าค่าเฉลี่ยปีก่อนๆ',s.e!=null&&s.ea!=null?s.e>=s.ea:null],
+  ['เงินสดจากกิจการไม่น้อยกว่ากำไร',!fin&&s.ocf!=null&&s.ni>0?s.ocf>=s.ni:null],
+  ['เงินสดอิสระพอจ่ายปันผล',!fin&&s.fcf!=null&&s.dp>0?s.fcf>=s.dp:null],
+  ['จ่ายปันผลต่อเนื่อง 5 ปีขึ้นไป',s.dyr!=null?s.dyr>=5:null],
+  ['P/E ไม่สูงกว่าค่ากลางกลุ่ม'+(m?' '+SECTOR[s.sym]+' ('+m.toFixed(1)+')':''),pe&&m?pe<=m:null]]}
+function scoreStocks(arr){const med=sectorPE(arr);return arr.map(s=>{const{p,b,v,g,de}=s,e=normEps(s),pe=e>0?p/e:null,r=(s.r??10)/100,tg=(s.tg??3)/100;
+const c=[pe===null?null:pe<=15,b>0?p/b<=1.5:null,e!=null&&b>0?e/b>=.15:null,v!=null?v/p>=.03:null,pe&&g>0?pe/g<=1:null,de!=null&&!FINANCE.has(s.sym)?de>=0&&de<=2:null,e>0&&b>0?Math.sqrt(22.5*e*b)>=p:null,e>0&&v!=null?v/e<=.7:null,v>0&&r>tg?v*(1+tg)/(r-tg)>=p:null,...extraChecks(s,pe,med).map(x=>x[1])].filter(x=>x!==null);
 const ok=c.filter(Boolean).length;
-return{sym:s.sym,pe,dy:v!=null&&p>0?v/p*100:null,ok,n:c.length,sc:c.length?ok/c.length:-1}}).sort((a,b)=>b.sc-a.sc||b.ok-a.ok||(b.dy||0)-(a.dy||0))}
+return{sym:s.sym,liq:s.liq,pe,dy:v!=null&&p>0?v/p*100:null,ok,n:c.length,sc:c.length?ok/c.length:-1}}).sort((a,b)=>b.sc-a.sc||b.ok-a.ok||(b.dy||0)-(a.dy||0))}
 function compare(){
 const list=scoreStocks(S.stocks);
 const box=h('div',{});
