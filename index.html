@@ -494,11 +494,12 @@ if(now<old)S.tx=S.tx.filter(t=>!(t.loan===l.id&&t.k>now));
 l.paid=now;save()}
 // EPS ที่ตัดกำไร/ขาดทุนพิเศษออกแล้ว
 function normEps(s){return s.e==null?s.e:s.e-(s.one||0)}
-function compare(){
-const list=S.stocks.map(s=>{const{p,b,v,g,de}=s,e=normEps(s),pe=e>0?p/e:null,r=(s.r??10)/100,tg=(s.tg??3)/100;
+function scoreStocks(arr){return arr.map(s=>{const{p,b,v,g,de}=s,e=normEps(s),pe=e>0?p/e:null,r=(s.r??10)/100,tg=(s.tg??3)/100;
 const c=[pe===null?null:pe<=15,b>0?p/b<=1.5:null,e!=null&&b>0?e/b>=.15:null,v!=null?v/p>=.03:null,pe&&g>0?pe/g<=1:null,de!=null?de>=0&&de<=2:null,e>0&&b>0?Math.sqrt(22.5*e*b)>=p:null,e>0&&v!=null?v/e<=.7:null,v>0&&r>tg?v*(1+tg)/(r-tg)>=p:null].filter(x=>x!==null);
 const ok=c.filter(Boolean).length;
-return{sym:s.sym,pe,dy:v!=null&&p>0?v/p*100:null,ok,n:c.length,sc:c.length?ok/c.length:-1}}).sort((a,b)=>b.sc-a.sc||b.ok-a.ok||(b.dy||0)-(a.dy||0));
+return{sym:s.sym,pe,dy:v!=null&&p>0?v/p*100:null,ok,n:c.length,sc:c.length?ok/c.length:-1}}).sort((a,b)=>b.sc-a.sc||b.ok-a.ok||(b.dy||0)-(a.dy||0))}
+function compare(){
+const list=scoreStocks(S.stocks);
 const box=h('div',{});
 const draw=()=>{const rows=(window.cmpAll?list:list.slice(0,5)).map((x,i)=>{
 const bar=h('span',{},h('span',{}));

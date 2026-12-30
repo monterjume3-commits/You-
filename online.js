@@ -143,8 +143,44 @@ function technical(s){
  const rs=h('div',{},h('small',{},'RSI 14 · '+(r===null?'ข้อมูลไม่พอ':r.toFixed(1)+(r>70?' ซื้อมาก':r<30?' ขายมาก':' ปกติ'))),r===null?'':bar);
  rs.style.cssText='padding:10px 12px;border-radius:12px;border:1px solid var(--line);margin-bottom:8px';
  return card(h('h2',{},'📊 สัญญาณเทคนิค '+s.sym),sum,grid,rs,h('small',{},'ราคาปิดถึง '+thDate(s.dates.at(-1))+' · ไม่ใช่คำแนะนำซื้อขาย'))}
+// สแกนหุ้นจากรายชื่อที่กำหนด แล้วจัด 10 อันดับด้วยเกณฑ์เดียวกับหน้าเปรียบเทียบ
+const UNIVERSE=('PTT PTTEP AOT CPALL ADVANC KBANK SCB BBL KTB BDMS BH CPN CRC MINT HMPRO BEM BTS GULF SCC PTTGC TOP CPF TU DELTA TRUE OR GPSC EGCO RATCH LH AP SIRI TISCO KKP TIDLOR MTC SAWAD CBG OSP COM7 '+
+ 'US:AAPL US:MSFT US:GOOGL US:AMZN US:META US:NVDA US:JPM US:V US:JNJ US:KO US:PG US:PEP US:WMT US:COST US:MCD');
+let scanning=false,scanMsg='';
+const symbolsOf=t=>[...new Set(t.toUpperCase().split(/[\s,]+/).filter(x=>/^([A-Z]{2}:)?[A-Z0-9&.\-]{1,12}$/.test(x)))].slice(0,100);
+function drawScan(){const old=document.getElementById('scan');if(old)old.replaceWith(scanner())}
+async function scan(){
+ const link=get('stockUrl')||cfg.stockUrl,list=symbolsOf(get('universe')||UNIVERSE);
+ if(scanning)return;
+ if(!link){scanMsg='ใส่ลิงก์สคริปต์ก่อน';drawScan();return}
+ scanning=true;const found=[];let failed=0;
+ for(let i=0;i<list.length;i+=10){
+  scanMsg='กำลังสแกน '+Math.min(i+10,list.length)+'/'+list.length;drawScan();
+  const part=list.slice(i,i+10);
+  try{const u=new URL(link);u.searchParams.set('symbols',part.join(','));
+   const r=await(await fetch(u)).json();if(r.error)throw new Error(r.error);
+   part.forEach(sym=>{if(r.prices[sym])found.push({...r.info[sym],sym,p:r.prices[sym],v:r.info[sym].div});else failed++})}
+  catch(e){failed+=part.length}}
+ // ต้องมีข้อมูลอย่างน้อย 5 เกณฑ์ กันหุ้นข้อมูลน้อยได้คะแนนสูงเกินจริง
+ const top=scoreStocks(found).filter(x=>x.n>=5).slice(0,10).map(x=>({...x,data:found.find(s=>s.sym===x.sym)}));
+ if(top.length)put('scan',{d:iso(),top});
+ scanMsg=(top.length?'สแกนแล้ว '+found.length+' ตัว':'ยังจัดอันดับไม่ได้')+(failed?' · ดึงไม่สำเร็จ '+failed+' ตัว':'');
+ scanning=false;drawScan()}
+function scanner(){
+ const saved=get('scan'),b=btn(scanning?'กำลังสแกน':'สแกนใหม่',scan,'main');b.disabled=scanning;
+ const box=h('textarea',{rows:5,value:get('universe')||UNIVERSE,ariaLabel:'รายชื่อหุ้นที่ให้สแกน',style:'width:100%;font:inherit'});
+ box.onchange=()=>put('universe',symbolsOf(box.value).join(' '));
+ const rows=(saved?.top||[]).map((x,i)=>{
+  const e=btn((i+1)+'. '+x.sym+' · ผ่าน '+x.ok+'/'+x.n+' · '+money(x.data.p),()=>{
+   const{div,...s}=x.data;if(!S.stocks.some(y=>y.sym===s.sym))S.stocks.push(s);pick=s.sym;save();scrollTo(0,0)});
+  e.style.cssText='display:block;width:100%;text-align:left;margin-top:8px';return e});
+ const c=card(h('h2',{},'🏆 10 อันดับตามเกณฑ์'),h('small',{},saved?'ข้อมูลวันที่ '+thDate(saved.d)+' · แตะเพื่อบันทึกและดูรายตัว':'ยังไม่เคยสแกน'),rows,
+  h('small',{},scanMsg),b,h('details',{},h('summary',{},'แก้รายชื่อหุ้นที่สแกน'),box),h('small',{},'คัดจากรายชื่อนี้เท่านั้น ไม่ใช่ทั้งตลาด และไม่ใช่คำแนะนำซื้อขาย'));
+ c.id='scan';return c}
+// สแกนเองวันละครั้งเมื่อเปิดแอป
+setTimeout(()=>{if(navigator.onLine&&(get('stockUrl')||cfg.stockUrl)&&get('scan')?.d!==iso())scan()},3000);
 PAGES['วิเคราะห์หุ้น']=()=>{const[saved,...rest]=stockPage(),s=S.stocks.find(x=>x.sym===pick)||S.stocks.find(x=>x.closes?.length>1);
- return[stockPrices(),saved,...(s?[priceChart(s),technical(s)]:[]),...rest]};
+ return[stockPrices(),scanner(),saved,...(s?[priceChart(s),technical(s)]:[]),...rest]};
 
 PAGES['ออนไลน์']=()=>(sb?[account(),reminders(),slip(),ai(),fx()]:[reminders(),slip(),fx(),account()]).map(c=>(c.classList.add('tool'),c));
 const home=PAGES['ภาพรวม'];
