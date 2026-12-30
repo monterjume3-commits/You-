@@ -160,16 +160,28 @@ async function scan(){
  if(scanning)return;
  if(!link){scanMsg='ใส่ลิงก์สคริปต์ก่อน';drawScan();return}
  scanning=true;done=0;total=list.length;scanMsg='';drawScan();
- const found=[],parts=[];let failed=0,next=0;
+ const found=[],parts=[],miss=[];let next=0;
  for(let i=0;i<list.length;i+=10)parts.push(list.slice(i,i+10));
- // ดึงพร้อมกัน 3 ชุด ให้เสร็จเร็วขึ้น
- const worker=async()=>{while(next<parts.length){const part=parts[next++];
+ // ดึงหนึ่งชุด คืนรายชื่อตัวที่ดึงไม่ได้
+ const pull=async part=>{
   try{const u=new URL(link);u.searchParams.set('symbols',part.join(','));
    const r=await(await fetch(u)).json();if(r.error)throw new Error(r.error);
-   part.forEach(sym=>{if(r.prices[sym])found.push({...S.stocks.find(x=>x.sym===sym),...r.info[sym],sym,p:r.prices[sym],v:r.info[sym].div});else failed++})}
-  catch(e){failed+=part.length}
-  done+=part.length;drawScan()}};
+   return part.filter(sym=>{if(!r.prices[sym])return true;found.push({...S.stocks.find(x=>x.sym===sym),...r.info[sym],sym,p:r.prices[sym],v:r.info[sym].div});return false})}
+  catch(e){return part}};
+ // ดึงพร้อมกัน 3 ชุด ให้เสร็จเร็วขึ้น
+ const worker=async()=>{while(next<parts.length){const part=parts[next++];
+  miss.push(...await pull(part));done+=part.length;drawScan()}};
  await Promise.all([worker(),worker(),worker()]);
+ // ตัวที่พลาด ลองใหม่อีก 2 รอบ ทีละชุดเล็กและเว้นจังหวะ
+ let left=miss;
+ for(let round=1;round<=2&&left.length;round++){
+  const again=[];
+  for(let i=0;i<left.length;i+=5){
+   scanMsg='ลองใหม่รอบ '+round+' · '+Math.min(i+5,left.length)+'/'+left.length;drawScan();
+   await new Promise(ok=>setTimeout(ok,2000));
+   again.push(...await pull(left.slice(i,i+5)))}
+  left=again}
+ const failed=left.length;
  // ต้องมีข้อมูลอย่างน้อย 5 เกณฑ์ กันหุ้นข้อมูลน้อยได้คะแนนสูงเกินจริง
  await fill(link,found);
  const scored=scoreStocks(found),ranked=scored.filter(x=>x.n>=5),lack=scored.filter(x=>x.n<5).map(x=>x.sym);
@@ -217,7 +229,7 @@ function scanner(){
  const progress=scanning?[h('progress',{max:total,value:done}),h('small',{},'กำลังสแกน '+done+'/'+total+' ตัว เปิดแอปค้างไว้')]:'';
  b.textContent=scanning?'กำลังสแกน':'🔄 สแกนใหม่';
  const c=card(h('div',{className:'head'},h('h2',{},'🏆 อันดับหุ้น'),b),
-  h('small',{},saved?'ข้อมูลวันที่ '+thDate(saved.d)+' · สแกนได้ '+saved.count+' ตัว':'ยังไม่เคยสแกน'),tabs,kinds,progress,
+  h('small',{},saved?'ข้อมูลวันที่ '+thDate(saved.d)+' · สแกนได้ '+saved.count+' จาก '+saved.size+' ตัว':'ยังไม่เคยสแกน'),tabs,kinds,progress,
   h('small',{},{score:'เรียงตามจำนวนเกณฑ์ที่ผ่าน (สูงสุด 30 อันดับ)',div:'เรียงตามปันผลย้อนหลัง 1 ปี (สูงสุด 30 อันดับ)',warn:'ตัวที่ตัวเลขผิดปกติ แยกตามสาเหตุ'}[kind]),
   rows.length?rows:h('p',{},saved?'ไม่มีหุ้นในหมวดนี้':'กด "สแกนใหม่" เพื่อเริ่ม'),more,h('small',{},scanMsg),
   saved?.lack?.length?h('details',{},h('summary',{},'ข้อมูลไม่พอ '+saved.lack.length+' ตัว'),saved.lack.slice(0,30).join(', ')+(saved.lack.length>30?' …':'')+' · กรอกตัวเลขเองในฟอร์มวิเคราะห์หุ้น แล้วสแกนใหม่'):'',
