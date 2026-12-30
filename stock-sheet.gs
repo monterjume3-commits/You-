@@ -4,10 +4,10 @@ function test() {
 
 const TOKEN = 'รหัสจะถูกใส่อัตโนมัติ';
 
-function getFinance(s) {
+function getFinance(s, ccy, rate) {
   const now = Math.floor(Date.now() / 1000);
   const types = 'annualBasicEPS,annualDilutedEPS,annualNetIncomeCommonStockholders,annualStockholdersEquity,annualTotalLiabilitiesNetMinorityInterest,annualOrdinarySharesNumber';
-  const r = UrlFetchApp.fetch('https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/' + encodeURIComponent(s) + '.BK?type=' + types + '&period1=' + (now - 6 * 365 * 86400) + '&period2=' + now, { muteHttpExceptions: true });
+  const r = UrlFetchApp.fetch('https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/' + encodeURIComponent(s) + '?type=' + types + '&period1=' + (now - 6 * 365 * 86400) + '&period2=' + now, { muteHttpExceptions: true });
   if (r.getResponseCode() !== 200) { Logger.log(s + ' งบ: HTTP ' + r.getResponseCode()); return {}; }
   const series = {};
   JSON.parse(r.getContentText()).timeseries.result.forEach(x => {
@@ -18,10 +18,10 @@ function getFinance(s) {
   const val = v => v ? v.reportedValue.raw : null;
   const round = n => Math.round(n * 100) / 100;
   const eq = last('annualStockholdersEquity'), sh = val(last('annualOrdinarySharesNumber')), debt = val(last('annualTotalLiabilitiesNetMinorityInterest'));
-  if (!eq || (eq.currencyCode && eq.currencyCode !== 'THB')) return {};
+  if (!eq || (eq.currencyCode && eq.currencyCode !== ccy)) return {};
   const out = { asof: eq.asOfDate };
   // EPS รายปี: ใช้ Basic ก่อน ถ้าไม่มีใช้ Diluted ถ้ายังไม่มีคำนวณจากกำไรสุทธิ / จำนวนหุ้น
-  const thb = v => !v.currencyCode || v.currencyCode === 'THB';
+  const thb = v => !v.currencyCode || v.currencyCode === ccy;
   const eps = {};
   const shares = {};
   (series.annualOrdinarySharesNumber || []).forEach(v => shares[v.asOfDate] = val(v));
@@ -32,16 +32,43 @@ function getFinance(s) {
   const dates = Object.keys(eps).sort();
   if (dates.length) {
     const now1 = eps[dates[dates.length - 1]], prev = eps[dates[dates.length - 2]];
-    out.e = round(now1);
+    out.e = round(now1 * rate);
     // ปีก่อนหน้า และค่าเฉลี่ยปีก่อนๆ (ไม่รวมปีล่าสุด สูงสุด 5 ปี ต้องมีอย่างน้อย 2 ปี)
     const past = dates.slice(0, -1).slice(-5).map(d => eps[d]);
-    if (past.length) out.ep = round(prev);
-    if (past.length > 1) out.ea = round(past.reduce((a, v) => a + v, 0) / past.length);
+    if (past.length) out.ep = round(prev * rate);
+    if (past.length > 1) out.ea = round(past.reduce((a, v) => a + v, 0) / past.length * rate);
     if (prev > 0) out.g = round((now1 - prev) / prev * 100);
   }
-  if (sh > 0) out.b = round(val(eq) / sh);
+  if (sh > 0) out.b = round(val(eq) / sh * rate);
   if (debt !== null && val(eq) > 0) out.de = round(debt / val(eq));
   return out;
+}
+
+// PTT = หุ้นไทย, US:AAPL = อเมริกา, HK:0700 = ฮ่องกง, JP:7203 = ญี่ปุ่น
+const MARKETS = { US: '', HK: '.HK', JP: '.T' };
+
+function toYahoo(s) {
+  const p = s.split(':');
+  if (p.length === 1) return s + '.BK';
+  return MARKETS[p[0]] === undefined ? null : p[1] + MARKETS[p[0]];
+}
+
+function getChart(y, query) {
+  const r = UrlFetchApp.fetch('https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(y) + '?' + query, { muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) { Logger.log(y + ': HTTP ' + r.getResponseCode()); return null; }
+  return JSON.parse(r.getContentText()).chart.result[0];
+}
+
+// อัตราแลกเปลี่ยนเป็นบาท
+function getRate(ccy, cache) {
+  if (ccy === 'THB') return 1;
+  const hit = cache.get('fx:' + ccy);
+  if (hit) return Number(hit);
+  const d = getChart(ccy + 'THB=X', 'range=1d&interval=1d');
+  const rate = d && d.meta.regularMarketPrice;
+  if (!(rate > 0)) return null;
+  cache.put('fx:' + ccy, String(rate), 600);
+  return rate;
 }
 
 function getData(symbols) {
@@ -49,22 +76,30 @@ function getData(symbols) {
   const since = Date.now() / 1000 - 365 * 86400;
   const cache = CacheService.getScriptCache();
   symbols.forEach(s => {
-    const hit = cache.get('v4:' + s);
+    const hit = cache.get('v5:' + s);
     if (hit) { const c = JSON.parse(hit); prices[s] = c.price; info[s] = c.info; return; }
-    const r = UrlFetchApp.fetch('https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(s) + '.BK?range=1y&interval=1d&events=div', { muteHttpExceptions: true });
-    if (r.getResponseCode() !== 200) { Logger.log(s + ': HTTP ' + r.getResponseCode()); return; }
-    const d = JSON.parse(r.getContentText()).chart.result[0], m = d.meta;
-    if (!(m.regularMarketPrice > 0)) return;
-    prices[s] = m.regularMarketPrice;
+    const y = toYahoo(s);
+    if (!y) return;
+    const d = getChart(y, 'range=1y&interval=1d&events=div');
+    if (!d || !(d.meta.regularMarketPrice > 0)) return;
+    const m = d.meta, ccy = m.currency || 'THB', rate = getRate(ccy, cache);
+    if (!rate) return;
+    const thb = n => Math.round(n * rate * 100) / 100;
+    prices[s] = thb(m.regularMarketPrice);
     const div = Object.values((d.events || {}).dividends || {}).filter(x => x.date >= since).reduce((a, x) => a + x.amount, 0);
-    info[s] = { div: Math.round(div * 10000) / 10000, high: m.fiftyTwoWeekHigh, low: m.fiftyTwoWeekLow, closes: [], dates: [] };
+    info[s] = { div: Math.round(div * rate * 10000) / 10000, high: thb(m.fiftyTwoWeekHigh), low: thb(m.fiftyTwoWeekLow), closes: [], dates: [], ccy: ccy, rate: rate, native: m.regularMarketPrice };
     d.indicators.quote[0].close.forEach((v, i) => {
       if (!(v > 0)) return;
-      info[s].closes.push(Math.round(v * 100) / 100);
+      info[s].closes.push(thb(v));
       info[s].dates.push(new Date((d.timestamp[i] + 7 * 3600) * 1000).toISOString().slice(0, 10));
     });
-    try { Object.assign(info[s], getFinance(s)); } catch (err) { Logger.log(s + ' งบ: ' + err); }
-    cache.put('v4:' + s, JSON.stringify({ price: prices[s], info: info[s] }), 900);
+    try {
+      // งบการเงินเปลี่ยนไม่บ่อย เก็บไว้ 6 ชั่วโมง
+      let f = JSON.parse(cache.get('fin:' + s) || 'null');
+      if (!f) { f = getFinance(y, ccy, rate); cache.put('fin:' + s, JSON.stringify(f), 21600); }
+      Object.assign(info[s], f);
+    } catch (err) { Logger.log(s + ' งบ: ' + err); }
+    cache.put('v5:' + s, JSON.stringify({ price: prices[s], info: info[s] }), 60);
   });
   return { prices, info };
 }
@@ -72,6 +107,6 @@ function getData(symbols) {
 function doGet(e) {
   const json = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
   if (e.parameter.token !== TOKEN) return json({ error: 'รหัสไม่ถูกต้อง' });
-  const symbols = String(e.parameter.symbols || '').split(',').filter(s => /^[A-Z0-9&.\-]{1,12}$/.test(s)).slice(0, 30);
+  const symbols = String(e.parameter.symbols || '').split(',').filter(s => /^([A-Z]{2}:)?[A-Z0-9&.\-]{1,12}$/.test(s)).slice(0, 30);
   return json(getData(symbols));
 }

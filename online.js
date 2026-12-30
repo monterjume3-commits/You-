@@ -68,20 +68,24 @@ function fx(){
  const load=async()=>{out.textContent='กำลังโหลด';const rows=[];let date='';try{for(const c of['USD','EUR','JPY','CNY']){const r=await(await fetch('https://api.frankfurter.dev/v1/latest?base='+c+'&symbols=THB')).json();date=r.date;rows.push(row(c==='JPY'?'100 JPY':'1 '+c,money(r.rates.THB*(c==='JPY'?100:1))))}out.replaceChildren(...rows,h('small',{},'อัตราอ้างอิง ณ '+date))}catch(e){out.textContent='โหลดไม่สำเร็จ'}};
  return card(h('h2',{},'💱 อัตราแลกเปลี่ยน'),btn('ดูอัตราล่าสุด',load),out)}
 
+let fetching=false,edited=0,fetchedAt=0;
+addEventListener('input',()=>edited=Date.now());
+addEventListener('submit',()=>{edited=0;setTimeout(()=>autoPrices())});
 function stockPrices(){
- const url=h('input',{type:'url',value:(get('stockUrl')||cfg.stockUrl)||'',placeholder:'ลิงก์ /exec?token=รหัสลับ',ariaLabel:'ลิงก์สคริปต์ Google Sheets',style:'width:100%'}),st=h('small',{},'');
+ const url=h('input',{type:'url',value:(get('stockUrl')||cfg.stockUrl)||'',placeholder:'ลิงก์ /exec?token=รหัสลับ',ariaLabel:'ลิงก์สคริปต์ Google Sheets',style:'width:100%'}),st=h('small',{},get('stockAt')?'อัปเดตอัตโนมัติทุก 5 นาที · ล่าสุด '+get('stockAt'):'อัปเดตอัตโนมัติทุก 5 นาที');
  url.onchange=()=>put('stockUrl',url.value.trim());
  const b=btn('อัปเดตราคา',async()=>{
   if(!url.value||!S.stocks.length){st.textContent=url.value?'บันทึกหุ้นอย่างน้อยหนึ่งตัวก่อน':'ใส่ลิงก์สคริปต์ก่อน';return}
-  b.disabled=true;st.textContent='กำลังดึงราคา';
+  if(fetching)return;fetching=true;fetchedAt=Date.now();b.disabled=true;st.textContent='กำลังดึงราคา';
   try{const u=new URL(url.value.trim());u.searchParams.set('symbols',S.stocks.map(s=>s.sym).join(','));
    const r=await(await fetch(u)).json();if(r.error)throw new Error(r.error);
-   const d=iso(),miss=[];
-   S.stocks.forEach(s=>{const p=r.prices[s.sym];if(!p){miss.push(s.sym);return}s.hist=[...(s.hist||[{d:'ก่อนหน้า',p:s.p}]).filter(x=>x.d!==d),{d,p}].slice(-60);s.p=p;const i=r.info?.[s.sym];if(i){if(i.div>0)s.v=i.div;s.h52=i.high;s.l52=i.low;s.closes=i.closes;s.dates=i.dates;for(const k of ['e','b','de','g','ep','ea'])if(i[k]!=null)s[k]=i[k];s.asof=i.asof}});
-   if(b.dataset.quiet){try{localStorage.setItem('stocks',JSON.stringify(S.stocks))}catch(e){}window.cloudChanged?.();if(!document.activeElement?.matches('input,select,textarea'))render()}else{save();alert(miss.length?'ไม่พบราคา: '+miss.join(', '):'อัปเดตราคาแล้ว')}}
+   const d=iso(),miss=[],before=JSON.stringify(S.stocks);
+   S.stocks.forEach(s=>{const p=r.prices[s.sym];if(!p){miss.push(s.sym);return}s.hist=[...(s.hist||[{d:'ก่อนหน้า',p:s.p}]).filter(x=>x.d!==d),{d,p}].slice(-60);s.p=p;const i=r.info?.[s.sym];if(i){if(i.div>0)s.v=i.div;s.ccy=i.ccy;s.rate=i.rate;s.native=i.native;s.h52=i.high;s.l52=i.low;s.closes=i.closes;s.dates=i.dates;for(const k of ['e','b','de','g','ep','ea'])if(i[k]!=null)s[k]=i[k];s.asof=i.asof}});
+   put('stockAt',new Date().toLocaleTimeString('th-TH'));
+   if(b.dataset.quiet){if(JSON.stringify(S.stocks)!==before){try{localStorage.setItem('stocks',JSON.stringify(S.stocks))}catch(e){}window.cloudChanged?.();if(!document.activeElement?.matches('input,select,textarea'))render()}}else{save();alert(miss.length?'ไม่พบราคา: '+miss.join(', '):'อัปเดตราคาแล้ว')}}
   catch(e){st.textContent='ดึงราคาไม่สำเร็จ: '+e.message}
-  b.disabled=false},'main');
- return card(h('h2',{},'ราคาจาก Google Sheets'),url,b,st)}
+  fetching=false;b.disabled=false},'main');
+ return card(h('h2',{},'ราคาจาก Google Sheets'),url,h('small',{},'หุ้นต่างประเทศใส่ US:AAPL, HK:0700 หรือ JP:7203 · ราคาแปลงเป็นบาท'),b,st)}
 const stockPage=PAGES['วิเคราะห์หุ้น'];
 let range='1Y';
 function priceChart(s){
@@ -99,7 +103,7 @@ function priceChart(s){
  const gain=s.c>0&&s.q>0?(s.p-s.c)*s.q:null;
  return card(h('h2',{},'📈 กราฟ '+s.sym),box,
   gain===null?h('small',{},'ใส่ต้นทุนและจำนวนหุ้น แล้วกดคำนวณ'):row((gain>0?'🟢 กำไร':gain<0?'🔴 ขาดทุน':'เท่าทุน')+' '+Math.abs((s.p-s.c)/s.c*100).toFixed(2)+'%',(gain>0?'+':'')+money(Math.round(gain*100)/100)),
-  s.h52?row('สูง/ต่ำ 52 สัปดาห์',s.h52+' / '+s.l52):'',s.v?row('ปันผลรวม 1 ปี',money(s.v)):'',s.asof?h('small',{},'งบการเงินรอบ '+s.asof):'')}
+  s.h52?row('สูง/ต่ำ 52 สัปดาห์',s.h52+' / '+s.l52):'',s.v?row('ปันผลรวม 1 ปี',money(s.v)):'',s.ccy&&s.ccy!=='THB'?row('ราคาตลาด',s.native+' '+s.ccy+' × '+s.rate.toFixed(4)):'',s.asof?h('small',{},'งบการเงินรอบ '+s.asof):'')}
 // สัญญาณเทคนิคจากราคาปิดรายวัน
 const sma=(a,n)=>a.length<n?null:a.slice(-n).reduce((x,y)=>x+y,0)/n;
 // EMA เริ่มจากค่าเฉลี่ย n ตัวแรก
@@ -146,6 +150,11 @@ PAGES['ออนไลน์']=()=>(sb?[account(),reminders(),slip(),ai(),fx()]:
 const home=PAGES['ภาพรวม'];
 PAGES['ภาพรวม']=()=>{const a=alerts();return[...(a.length?[card(h('h2',{},'ต้องดูแล'),a.map(x=>h('div',{},x)))]:[]),...home()]};
 render();notify();
-if((get('stockUrl')||cfg.stockUrl)&&S.stocks.length&&navigator.onLine)setTimeout(()=>{const q=stockPrices().querySelector('button');q.dataset.quiet=1;q.click()});
+// ดึงราคาเอง: ตอนเปิดแอป ทุก 5 นาที และตอนกลับมาที่แอป (พักไว้ถ้าเพิ่งพิมพ์ เพื่อไม่ให้ข้อความหาย)
+function autoPrices(){
+ if(document.hidden||!navigator.onLine||!(get('stockUrl')||cfg.stockUrl)||!S.stocks.length||Date.now()-edited<120000)return;
+ const q=stockPrices().querySelector('button');q.dataset.quiet=1;q.click()}
+setTimeout(autoPrices);setInterval(autoPrices,300000);
+document.addEventListener('visibilitychange',()=>{if(Date.now()-fetchedAt>60000)autoPrices()});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();

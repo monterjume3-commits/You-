@@ -225,7 +225,7 @@ const box=([name,label])=>h('label',{},h('small',{},label),h('input',{name,type:
 const group=(title,list)=>h('fieldset',{},h('legend',{},title),h('div',{className:'sgrid'},list.map(box)));
 const iv=h('details',{className:'siv',open:ivOpen},h('summary',{},'🧮 ตั้งค่า IV แบบบัฟเฟตต์ (ไม่บังคับ)'),h('div',{className:'sgrid'},F.slice(9,13).map(box)));
 iv.ontoggle=()=>{ivOpen=iv.open};
-const sbody=h('div',{className:'sbody',id:'stockbody'},h('input',{name:'sym',required:true,maxLength:12,placeholder:'🔍 ชื่อหุ้น เช่น PTT',ariaLabel:'ชื่อหุ้น'}),group('📋 ข้อมูลหุ้น',F.slice(0,6)),group('💼 พอร์ตของฉัน',F.slice(6,9)),group('🔎 เช็กคุณภาพกำไร (ไม่บังคับ)',F.slice(13)),iv,h('button',{className:'main'},'คำนวณ'));
+const sbody=h('div',{className:'sbody',id:'stockbody'},h('input',{name:'sym',required:true,maxLength:12,placeholder:'🔍 เช่น PTT หรือ US:AAPL',ariaLabel:'ชื่อหุ้น'}),group('📋 ข้อมูลหุ้น',F.slice(0,6)),group('💼 พอร์ตของฉัน',F.slice(6,9)),group('🔎 เช็กคุณภาพกำไร (ไม่บังคับ)',F.slice(13)),iv,h('button',{className:'main'},'คำนวณ'));
 const hint=h('small',{}),arrow=h('span',{className:'sarrow'});
 const head=btn('',()=>{stockOpen=!stockOpen;fold()},'shead');
 head.append(h('span',{className:'sicon'},'📝'),h('span',{className:'stitle'},h('b',{},'วิเคราะห์หุ้น'),hint),arrow);
