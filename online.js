@@ -145,13 +145,14 @@ function technical(s){
  return card(h('h2',{},'📊 สัญญาณเทคนิค '+s.sym),sum,grid,rs,h('small',{},'ราคาปิดถึง '+thDate(s.dates.at(-1))+' · ไม่ใช่คำแนะนำซื้อขาย'))}
 // สแกนหุ้นจากรายชื่อที่กำหนด แยกอันดับไทยกับต่างประเทศ ด้วยเกณฑ์เดียวกับหน้าเปรียบเทียบ
 const UNIVERSE=('ADVANC AOT AWC BANPU BBL BCP BCPG BDMS BEM BGRIM BH BJC BLA BTS CBG CENTEL CHG CK CKP COM7 CPALL CPF CPN CRC DELTA DOHOME EA EGCO ERW GLOBAL GPSC GULF GUNKUL HANA HMPRO ICHI IRPC ITC IVL JMART JMT KBANK KCE KKP KTB KTC LH M MAJOR MEGA MINT MTC OR OSP PLANB PRM PSL PTG PTT PTTEP PTTGC QH RATCH RCL SAWAD SCB SCC SCGP SIRI SISB SJWD SPALI SPRC STA STGT TASCO TCAP TFG THANI THCOM TIDLOR TIPH TISCO TLI TOA TOP TRUE TTA TTB TU TVO VGI WHA WHAUP AP AMATA BAM BA AAV ORI PSH SC NER SUPER '+
+ '2S AAI ACE ADB AEONTS AGE AH AHC AIT AJ ALLA ALT AMANAH AMARIN AMATAV ANAN APCO APCS APURE AS ASAP ASIA ASIAN ASIMAR ASK ASP ASW AUCT AURA AYUD BAFS BBGI BCH BCT BE8 BEAUTY BEC BIZ BKI BPP BRI BROOK BRR BTG BWG CCET CCP CFRESH CGD CHASE CHAYO CHOTI CI CIMBT CIVIL CM CMAN CMR CNT COCOCO COTTO CPI CPL CPW CSC CSS CV DCC DDD DEMCO DMT DRT DUSIT EASTW ECL EE EKH EP EPG ESSO ETC FE FM FN FNS FORTH FPI FPT FSMART FTE GABLE GEL GFPT GRAMMY GYT HTC HUMAN III ILINK ILM INET INSET IP IRC IT ITD ITEL J JAS JCK JDF JR JTS KAMART KCAR KGI KSL KUMWEL LALIN LANNA LEE LHFG LHHOTEL LIT LOXLEY LPN LRH LST MALEE MATCH MATI MBAX MBK MC MCOT MCS MFC MFEC MICRO MILL ML MODERN MONO MOSHI MSC MST MTI NCH NDR NEP NETBAY NEX NKI NNCL NOBLE NRF NSL NTV NV NWR NYT OCC OGC ONEE PAP PATO PB PCC PCSGH PDG PDJ PF PG PHG PIMO PIN PJW PLAT PLUS PM PMTA POLY PORT PR9 PRAKIT PREB PRG PRI PRIME PRINC PROEN PROS PROUD PTECH PTL PYLON Q-CON QLT QTC RABBIT RBF RCI RJH RML ROCTEC ROJNA RPC RS RSP S S11 SA SABINA SAK SAM SAMART SAMTEL SAPPE SAT SAUCE SAV SAWANG SC SCAP SCCC SCM SCN SE-ED SEAFCO SEAOIL SECURE SELIC SENA SFLEX SGC SGP SHR SIAM SICT SINGER SINO SIS SITHAI SKE SKR SKY SMIT SMO SMPC SNC SNNP SO SPA SPC SPCG SPI SPVI SSC SSF SSP SSSC SST STANLY STEC STECON STPI SUC SUN SUSCO SUTHA SVI SVOA SYMC SYNEX SYNTEC TACC TAE TAKUNI TC TCC TEAM TEAMG TEGH TFM TFMAMA TGE THG THIP THRE THREL TIPCO TIGER TK TKC TKN TKS TKT TM TMD TMT TNDT TNITY TNL TNP TNR TOG TOPP TPA TPAC TPBI TPCH TPCS TPIPL TPIPP TPLAS TPOLY TPS TQM TR TRT TRU TRUBB TSC TSE TSTH TTCL TTW TVDH TVH TVT TWPC UAC UBE UBIS UEC UMI UP UPF UPOIC UTP UV UVAN VIBHA VIH VL VNG VPO WACOAL WARRIX WAVE WICE WIIK WIN WINMED WORK WP WPH XO XPG YGG YUASA ZEN ZIGA '+
  'US:AAPL US:MSFT US:GOOGL US:AMZN US:META US:NVDA US:TSLA US:AVGO US:AMD US:INTC US:QCOM US:TXN US:MU US:ORCL US:CRM US:ADBE US:CSCO US:IBM US:NFLX US:DIS US:CMCSA US:T US:VZ US:JPM US:BAC US:WFC US:C US:GS US:MS US:V US:MA US:PYPL US:AXP US:BLK US:JNJ US:PFE US:MRK US:ABBV US:LLY US:UNH US:TMO US:ABT US:BMY US:KO US:PEP US:PG US:WMT US:COST US:TGT US:HD US:LOW US:MCD US:SBUX US:NKE US:XOM US:CVX US:COP US:CAT US:DE US:BA US:HON US:GE US:UPS US:LMT US:F US:GM US:NEE US:DUK US:SO US:O '+
  'HK:0700 HK:9988 HK:3690 HK:1810 HK:0005 HK:0941 HK:1299 HK:0388 HK:2318 HK:0939 HK:1398 HK:0883 JP:7203 JP:6758 JP:9984 JP:8306 JP:9432 JP:6861 JP:7974 JP:8058 JP:4502 JP:7267');
 const css=document.createElement('style');
 css.textContent='.scan .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:10px 0;border-radius:14px;background:var(--bg)}.scan .seg button{margin:0;border:0;background:none;border-radius:11px}.scan .seg button.on{background:var(--top);color:#3a2f00;font-weight:700}.scan .rank{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;width:100%;margin:0 0 8px;padding:10px 12px;border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);text-align:left}.scan .no{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--line);font-weight:700}.scan .r1 .no{background:#ffd54a;color:#3a2f00}.scan .r2 .no{background:#d5dbe3;color:#2d3440}.scan .r3 .no{background:#e8b48a;color:#4a2a12}.scan .rank small{display:block;color:var(--mute)}.scan .bar{display:block;height:5px;margin:5px 0;border-radius:9px;background:var(--line);overflow:hidden}.scan .bar i{display:block;height:100%;background:var(--ok)}.scan .end{text-align:right;white-space:nowrap}.scan progress{width:100%;height:8px;accent-color:var(--ok)}.scan .main{width:100%;margin:6px 0}';
 document.head.append(css);
 let scanning=false,scanMsg='',done=0,total=0,area='th';
-const symbolsOf=t=>[...new Set(t.toUpperCase().split(/[\s,]+/).filter(x=>/^([A-Z]{2}:)?[A-Z0-9&.\-]{1,12}$/.test(x)))].slice(0,300);
+const symbolsOf=t=>[...new Set(t.toUpperCase().split(/[\s,]+/).filter(x=>/^([A-Z]{2}:)?[A-Z0-9&.\-]{1,12}$/.test(x)))].slice(0,700);
 const abroad=sym=>sym.includes(':');
 function drawScan(){const old=document.getElementById('scan');if(!old)return;const open=old.querySelector('details').open,c=scanner();c.querySelector('details').open=open;old.replaceWith(c)}
 async function scan(){
@@ -172,7 +173,7 @@ async function scan(){
  // ต้องมีข้อมูลอย่างน้อย 5 เกณฑ์ กันหุ้นข้อมูลน้อยได้คะแนนสูงเกินจริง
  const scored=scoreStocks(found),ranked=scored.filter(x=>x.n>=5),lack=scored.filter(x=>x.n<5).map(x=>x.sym);
  const top=want=>ranked.filter(x=>abroad(x.sym)===want).slice(0,10).map(x=>({...x,data:found.find(s=>s.sym===x.sym)}));
- if(ranked.length)put('scan2',{d:iso(),th:top(false),world:top(true),count:found.length,lack});
+ if(ranked.length)put('scan2',{d:iso(),th:top(false),world:top(true),count:found.length,size:list.length,lack});
  scanMsg=(ranked.length?'':'ยังจัดอันดับไม่ได้ ')+(failed?'ดึงไม่สำเร็จ '+failed+' ตัว':'');
  scanning=false;drawScan()}
 function scanner(){
@@ -191,11 +192,11 @@ function scanner(){
  const progress=scanning?[h('progress',{max:total,value:done}),h('small',{},'กำลังสแกน '+done+'/'+total+' ตัว เปิดแอปค้างไว้')]:'';
  const c=card(h('h2',{},'🏆 10 อันดับตามเกณฑ์'),h('small',{},saved?'ข้อมูลวันที่ '+thDate(saved.d)+' · สแกนได้ '+saved.count+' ตัว':'ยังไม่เคยสแกน'),tabs,progress,
   rows.length?rows:h('small',{},saved?'ไม่มีหุ้นที่ข้อมูลพอในหมวดนี้':''),h('small',{},scanMsg),b,
-  saved?.lack?.length?h('small',{},'ข้อมูลไม่พอ '+saved.lack.length+' ตัว: '+saved.lack.join(', ')+' · กรอกตัวเลขเองในฟอร์มวิเคราะห์หุ้น แล้วสแกนใหม่'):'',
+  saved?.lack?.length?h('small',{},'ข้อมูลไม่พอ '+saved.lack.length+' ตัว: '+saved.lack.slice(0,30).join(', ')+(saved.lack.length>30?' …':'')+' · กรอกตัวเลขเองในฟอร์มวิเคราะห์หุ้น แล้วสแกนใหม่'):'',
   h('details',{},h('summary',{},'แก้รายชื่อหุ้นที่สแกน'),box),h('small',{},'คัดจากรายชื่อนี้เท่านั้น ไม่ใช่คำแนะนำซื้อขาย'));
  c.id='scan';c.classList.add('scan');return c}
 // สแกนเองวันละครั้งเมื่อเปิดแอป
-setTimeout(()=>{if(navigator.onLine&&(get('stockUrl')||cfg.stockUrl)&&get('scan2')?.d!==iso())scan()},3000);
+setTimeout(()=>{if(navigator.onLine&&(get('stockUrl')||cfg.stockUrl)&&(get('scan2')?.d!==iso()||get('scan2')?.size!==symbolsOf(get('universe')||UNIVERSE).length))scan()},3000);
 PAGES['วิเคราะห์หุ้น']=()=>{const[saved,...rest]=stockPage(),s=S.stocks.find(x=>x.sym===pick)||S.stocks.find(x=>x.closes?.length>1);
  return[stockPrices(),scanner(),saved,...(s?[priceChart(s),technical(s)]:[]),...rest]};
 
