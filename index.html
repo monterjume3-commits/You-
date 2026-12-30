@@ -494,8 +494,11 @@ if(now<old)S.tx=S.tx.filter(t=>!(t.loan===l.id&&t.k>now));
 l.paid=now;save()}
 // EPS ที่ตัดกำไร/ขาดทุนพิเศษออกแล้ว
 function normEps(s){return s.e==null?s.e:s.e-(s.one||0)}
+// ธนาคาร การเงิน ประกัน: หนี้สูงตามลักษณะธุรกิจ จึงไม่ใช้เกณฑ์ D/E
+const FINANCE=new Set('BBL KBANK KTB SCB TTB TISCO KKP CIMBT LHFG TCAP KTC MTC SAWAD TIDLOR AEONTS ASK THANI MICRO SAK TK BLA TLI TIPH BKI THRE THREL AYUD US:JPM US:BAC US:WFC US:C US:GS US:MS US:AXP US:BLK HK:0005 HK:0939 HK:1398 HK:1299 HK:2318 JP:8306'.split(' '));
+const warnings=x=>[x.dy>12?'ปันผลสูงผิดปกติ':'',x.pe>0&&x.pe<4?'P/E ต่ำผิดปกติ':''].filter(Boolean).join(' · ');
 function scoreStocks(arr){return arr.map(s=>{const{p,b,v,g,de}=s,e=normEps(s),pe=e>0?p/e:null,r=(s.r??10)/100,tg=(s.tg??3)/100;
-const c=[pe===null?null:pe<=15,b>0?p/b<=1.5:null,e!=null&&b>0?e/b>=.15:null,v!=null?v/p>=.03:null,pe&&g>0?pe/g<=1:null,de!=null?de>=0&&de<=2:null,e>0&&b>0?Math.sqrt(22.5*e*b)>=p:null,e>0&&v!=null?v/e<=.7:null,v>0&&r>tg?v*(1+tg)/(r-tg)>=p:null].filter(x=>x!==null);
+const c=[pe===null?null:pe<=15,b>0?p/b<=1.5:null,e!=null&&b>0?e/b>=.15:null,v!=null?v/p>=.03:null,pe&&g>0?pe/g<=1:null,de!=null&&!FINANCE.has(s.sym)?de>=0&&de<=2:null,e>0&&b>0?Math.sqrt(22.5*e*b)>=p:null,e>0&&v!=null?v/e<=.7:null,v>0&&r>tg?v*(1+tg)/(r-tg)>=p:null].filter(x=>x!==null);
 const ok=c.filter(Boolean).length;
 return{sym:s.sym,pe,dy:v!=null&&p>0?v/p*100:null,ok,n:c.length,sc:c.length?ok/c.length:-1}}).sort((a,b)=>b.sc-a.sc||b.ok-a.ok||(b.dy||0)-(a.dy||0))}
 function compare(){
@@ -507,7 +510,7 @@ bar.style.cssText='display:block;height:6px;border-radius:9px;background:var(--l
 bar.firstChild.style.cssText='display:block;height:100%;width:'+Math.max(0,x.sc)*100+'%;background:'+(x.sc>=.7?'var(--ok)':x.sc>=.4?'var(--top)':'var(--mute)');
 const top=h('span',{},h('b',{},(i+1)+'. '+x.sym),h('span',{},x.n?'ผ่าน '+x.ok+'/'+x.n:'ข้อมูลไม่พอ'));
 top.style.cssText='display:flex;justify-content:space-between;gap:8px';
-const sub=h('small',{},'P/E '+(x.pe?x.pe.toFixed(1):'-')+' · ปันผล '+(x.dy!=null?x.dy.toFixed(1)+'%':'-'));
+const sub=h('small',{},'P/E '+(x.pe?x.pe.toFixed(1):'-')+' · ปันผล '+(x.dy!=null?x.dy.toFixed(1)+'%':'-')+(warnings(x)?' · ⚠️ '+warnings(x):''));
 const el=h('button',{type:'button',onclick:()=>{pick=x.sym;render();scrollTo(0,0)}},top,bar,sub);
 el.style.cssText='display:block;width:100%;text-align:left;border-radius:12px;padding:10px 12px;margin-top:8px;background:var(--bg);color:var(--ink);border:'+(x.sym===pick?'2px solid var(--top)':'1px solid var(--line)');
 return el});

@@ -171,32 +171,57 @@ async function scan(){
   done+=part.length;drawScan()}};
  await Promise.all([worker(),worker(),worker()]);
  // ต้องมีข้อมูลอย่างน้อย 5 เกณฑ์ กันหุ้นข้อมูลน้อยได้คะแนนสูงเกินจริง
+ await fill(link,found);
  const scored=scoreStocks(found),ranked=scored.filter(x=>x.n>=5),lack=scored.filter(x=>x.n<5).map(x=>x.sym);
  const top=want=>ranked.filter(x=>abroad(x.sym)===want).slice(0,10).map(x=>({...x,data:found.find(s=>s.sym===x.sym)}));
- if(ranked.length)put('scan2',{d:iso(),th:top(false),world:top(true),count:found.length,size:list.length,lack});
+ if(ranked.length)put('scan3',{d:iso(),th:top(false),world:top(true),count:found.length,size:list.length,lack});
  scanMsg=(ranked.length?'':'ยังจัดอันดับไม่ได้ ')+(failed?'ดึงไม่สำเร็จ '+failed+' ตัว':'');
  scanning=false;drawScan()}
+// เติมตัวที่ยังขาด: ลอง Yahoo ซ้ำทีละชุด แล้วใช้ Finnhub กับหุ้นอเมริกา
+async function fill(link,found){
+ const need=x=>x.e==null||x.b==null;
+ const again=found.filter(need);
+ for(let i=0;i<again.length;i+=10){
+  scanMsg='ลองดึงตัวที่ขาดซ้ำ '+Math.min(i+10,again.length)+'/'+again.length;drawScan();
+  const part=again.slice(i,i+10);
+  try{const u=new URL(link);u.searchParams.set('symbols',part.map(x=>x.sym).join(','));
+   const r=await(await fetch(u)).json();
+   part.forEach(x=>Object.assign(x,r.info?.[x.sym]))}catch(e){}}
+ const key=get('finnhubKey');if(!key)return;
+ const us=found.filter(x=>x.sym.startsWith('US:')&&x.rate>0&&need(x));
+ for(let i=0;i<us.length;i++){
+  const x=us[i];scanMsg='เติมข้อมูลจาก Finnhub '+(i+1)+'/'+us.length;drawScan();
+  try{const res=await fetch('https://finnhub.io/api/v1/stock/metric?metric=all&symbol='+encodeURIComponent(x.sym.slice(3))+'&token='+encodeURIComponent(key));
+   if(res.status===401||res.status===403){scanMsg='คีย์ Finnhub ใช้ไม่ได้';return}
+   const m=(await res.json()).metric||{};
+   const add=(k,v,rate)=>{if(x[k]==null&&typeof v==='number')x[k]=Math.round(v*rate*100)/100};
+   add('e',m.epsTTM,x.rate);add('b',m.bookValuePerShareQuarterly??m.bookValuePerShareAnnual,x.rate);
+   add('de',m['totalDebt/totalEquityQuarterly']??m['totalDebt/totalEquityAnnual'],1);add('g',m.epsGrowthTTMYoy,1)}catch(e){}
+  // แพ็กเกจฟรีจำกัด 60 ครั้งต่อนาที
+  await new Promise(ok=>setTimeout(ok,1100))}}
 function scanner(){
- const saved=get('scan2'),b=btn(scanning?'กำลังสแกน':'🔄 สแกนใหม่',scan,'main');b.disabled=scanning;
+ const saved=get('scan3'),b=btn(scanning?'กำลังสแกน':'🔄 สแกนใหม่',scan,'main');b.disabled=scanning;
  const box=h('textarea',{rows:6,value:get('universe')||UNIVERSE,ariaLabel:'รายชื่อหุ้นที่ให้สแกน',style:'width:100%;font:inherit'});
  box.onchange=()=>put('universe',symbolsOf(box.value).join(' '));
+ const fk=h('input',{type:'password',value:get('finnhubKey')||'',placeholder:'คีย์ Finnhub (ไม่บังคับ)',ariaLabel:'คีย์ Finnhub',style:'width:100%'});
+ fk.onchange=()=>put('finnhubKey',fk.value.trim());
  const tabs=h('div',{className:'seg'},[['th','🇹🇭 หุ้นไทย'],['world','🌏 ต่างประเทศ']].map(([k,n])=>btn(n,()=>{area=k;drawScan()},area===k?'on':'')));
  const rows=(saved?.[area]||[]).map((x,i)=>{
   const fill=h('i',{});fill.style.width=Math.round(x.sc*100)+'%';
   const e=h('button',{type:'button',className:'rank r'+(i+1),onclick:()=>{
     const{div,...s}=x.data;if(!S.stocks.some(y=>y.sym===s.sym))S.stocks.push(s);pick=s.sym;save();scrollTo(0,0)}},
    h('span',{className:'no'},i+1),
-   h('span',{},h('b',{},x.sym),h('span',{className:'bar'},fill),h('small',{},'P/E '+(x.pe?x.pe.toFixed(1):'-')+' · ปันผล '+(x.dy!=null?x.dy.toFixed(1)+'%':'-'))),
+   h('span',{},h('b',{},x.sym),h('span',{className:'bar'},fill),h('small',{},'P/E '+(x.pe?x.pe.toFixed(1):'-')+' · ปันผล '+(x.dy!=null?x.dy.toFixed(1)+'%':'-')),warnings(x)?h('small',{},'⚠️ '+warnings(x)+' ควรเช็กก่อน'):''),
    h('span',{className:'end'},h('b',{},x.ok+'/'+x.n),h('small',{},money(x.data.p))));
   return e});
  const progress=scanning?[h('progress',{max:total,value:done}),h('small',{},'กำลังสแกน '+done+'/'+total+' ตัว เปิดแอปค้างไว้')]:'';
  const c=card(h('h2',{},'🏆 10 อันดับตามเกณฑ์'),h('small',{},saved?'ข้อมูลวันที่ '+thDate(saved.d)+' · สแกนได้ '+saved.count+' ตัว':'ยังไม่เคยสแกน'),tabs,progress,
   rows.length?rows:h('small',{},saved?'ไม่มีหุ้นที่ข้อมูลพอในหมวดนี้':''),h('small',{},scanMsg),b,
   saved?.lack?.length?h('small',{},'ข้อมูลไม่พอ '+saved.lack.length+' ตัว: '+saved.lack.slice(0,30).join(', ')+(saved.lack.length>30?' …':'')+' · กรอกตัวเลขเองในฟอร์มวิเคราะห์หุ้น แล้วสแกนใหม่'):'',
-  h('details',{},h('summary',{},'แก้รายชื่อหุ้นที่สแกน'),box),h('small',{},'คัดจากรายชื่อนี้เท่านั้น ไม่ใช่คำแนะนำซื้อขาย'));
+  h('details',{},h('summary',{},'แก้รายชื่อหุ้นที่สแกน'),box),h('small',{},'แหล่งข้อมูลเสริมหุ้นอเมริกา สมัครฟรีที่ finnhub.io'),fk,h('small',{},'คัดจากรายชื่อนี้เท่านั้น ไม่ใช่คำแนะนำซื้อขาย'));
  c.id='scan';c.classList.add('scan');return c}
 // สแกนเองวันละครั้งเมื่อเปิดแอป
-setTimeout(()=>{if(navigator.onLine&&(get('stockUrl')||cfg.stockUrl)&&(get('scan2')?.d!==iso()||get('scan2')?.size!==symbolsOf(get('universe')||UNIVERSE).length))scan()},3000);
+setTimeout(()=>{if(navigator.onLine&&(get('stockUrl')||cfg.stockUrl)&&(get('scan3')?.d!==iso()||get('scan3')?.size!==symbolsOf(get('universe')||UNIVERSE).length))scan()},3000);
 PAGES['วิเคราะห์หุ้น']=()=>{const[saved,...rest]=stockPage(),s=S.stocks.find(x=>x.sym===pick)||S.stocks.find(x=>x.closes?.length>1);
  return[stockPrices(),scanner(),saved,...(s?[priceChart(s),technical(s)]:[]),...rest]};
 
