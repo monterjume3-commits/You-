@@ -120,6 +120,15 @@ h3{font-size:.95rem;margin:16px 0 6px}
 .gprice{display:block;font-size:1.8rem;line-height:1.4;margin-top:4px}.gsay{display:block;color:var(--c);font-size:14px}
 .gkeys{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;margin-top:6px;font-size:12px;color:var(--mute)}
 .gkeys i{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-right:5px}
+.xrow{display:flex;gap:10px;align-items:center;padding:8px 10px;margin-top:6px;border-radius:12px;background:var(--bg)}
+.xrow i{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--line);font-style:normal;font-weight:700}
+.xrow.good i{background:#2e8b57;color:#fff}.xrow.bad i{background:#d9534f;color:#fff}.xrow.na{color:var(--mute)}
+.cmp{display:block;width:100%;margin-top:8px;padding:12px;border-radius:16px;background:var(--bg);text-align:left;white-space:normal}
+.cmp.on{border:2px solid var(--top)}
+.ctop{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cbar{display:block;height:6px;margin:8px 0;border-radius:9px;background:var(--line);overflow:hidden}.cbar i{display:block;height:100%}
+.chips{display:flex;flex-wrap:wrap;gap:4px}.chips span{padding:1px 8px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-size:.75rem;font-weight:400}
+.chips span.bad{border-color:#e5737a;color:#d9534f}
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
@@ -279,7 +288,7 @@ const sections=[
 group('💰 ราคาถูกหรือแพง',
 line('P/E','จ่ายกี่เท่าของกำไร','ราคา ÷ EPS',pe,' เท่า','ไม่เกิน 15',n=>n<=15),
 line('P/BV','จ่ายกี่เท่าของมูลค่าทางบัญชี','ราคา ÷ BVPS',b>0?p/b:null,' เท่า','ไม่เกิน 1.5',n=>n<=1.5),
-line('PEG','ราคาเทียบการเติบโต','P/E ÷ %การเติบโต',pe&&g>0?pe/g:null,'','ไม่เกิน 1',n=>n<=1),
+line('PEG','ราคาเทียบการเติบโต','P/E ÷ %การเติบโต',pe&&g>=1?pe/g:null,'','ไม่เกิน 1',n=>n<=1),
 ),
 group('🏢 กิจการแข็งแรงไหม',
 line('ROE โดยประมาณ','เงินทุนทำกำไรได้ดีแค่ไหน','EPS ÷ BVPS',e!==null&&b>0?e/b*100:null,'%','15% ขึ้นไป',n=>n>=15),
@@ -315,8 +324,10 @@ iv>0?'':h('div',{className:'rtiles'},tile('ราคาตอนนี้',money
 notes.length?h('div',{className:'plan'},h('b',{},'🔎 คุณภาพกำไร'),notes.map(t=>h('small',{},t))):'',
 radar(e===null?'':h('small',{},'Earnings Yield '+(e/p*100).toFixed(2)+'% · ไม่นับเป็นเกณฑ์')),
 (()=>{const s={...S.stocks.find(y=>y.sym===x.sym),...x},n=normEps(s),list=extraChecks(s,n>0?p/n:null,sectorPE([]));
-return h('section',{},h('h3',{},'🔍 ตรวจเพิ่ม'),list.map(([t,ok])=>h('div',{},(ok===null?'– ':ok?'✅ ':'❌ ')+t)),
-h('small',{},(s.liq!=null?'ซื้อขายเฉลี่ยวันละ '+money(Math.round(s.liq))+(s.liq<1e6?' ⚠️ สภาพคล่องต่ำ':''):'ยังไม่มีข้อมูลสภาพคล่อง')+' · ข้อเหล่านี้นับรวมในหน้าอันดับและเปรียบเทียบ'))})(),
+const done=list.filter(x=>x[1]!==null);
+return h('section',{},h('h3',{},'🔍 ตรวจเพิ่ม · ผ่าน '+done.filter(x=>x[1]).length+'/'+done.length),
+list.map(([t,ok])=>h('div',{className:'xrow '+(ok===null?'na':ok?'good':'bad')},h('i',{},ok===null?'–':ok?'✓':'✕'),h('span',{},t+(ok===null?' (ยังไม่มีข้อมูล)':'')))),
+h('small',{},(s.liq!=null?'💧 ซื้อขายเฉลี่ยวันละ '+(s.liq>=1e6?(s.liq/1e6).toLocaleString('th-TH',{maximumFractionDigits:1})+' ล้านบาท':money(Math.round(s.liq))+' ⚠️ สภาพคล่องต่ำ'):'ยังไม่มีข้อมูลสภาพคล่อง')))})(),
 priceChart2(),sections[3],
 h('small',{},'เกณฑ์คร่าวๆ ต่างตามธุรกิจ ไม่ใช่คำแนะนำ'))};
 f.onsubmit=ev=>{ev.preventDefault();const x={};for(const[k,v]of new FormData(f))x[k]=k==='sym'?v.trim().toUpperCase():v===''?null:+v;const i=S.stocks.findIndex(s=>s.sym===x.sym),old=S.stocks[i],d=iso();x.hist=[...(old?old.hist||[{d:'ก่อนหน้า',p:old.p}]:[]).filter(r=>r.d!==d),{d,p:x.p}].slice(-60);if(i<0)S.stocks.push(x);else S.stocks[i]={...old,...x};pick=x.sym;save()};
@@ -520,21 +531,20 @@ function extraChecks(s,pe,med){
   ['จ่ายปันผลต่อเนื่อง 5 ปีขึ้นไป',s.dyr!=null?s.dyr>=5:null],
   ['P/E ไม่สูงกว่าค่ากลางกลุ่ม'+(m?' '+SECTOR[s.sym]+' ('+m.toFixed(1)+')':''),pe&&m?pe<=m:null]]}
 function scoreStocks(arr){const med=sectorPE(arr);return arr.map(s=>{const{p,b,v,g,de}=s,e=normEps(s),pe=e>0?p/e:null,r=(s.r??10)/100,tg=(s.tg??3)/100;
-const c=[pe===null?null:pe<=15,b>0?p/b<=1.5:null,e!=null&&b>0?e/b>=.15:null,v!=null?v/p>=.03:null,pe&&g>0?pe/g<=1:null,de!=null&&!FINANCE.has(s.sym)?de>=0&&de<=2:null,e>0&&b>0?Math.sqrt(22.5*e*b)>=p:null,e>0&&v!=null?v/e<=.7:null,v>0&&r>tg?v*(1+tg)/(r-tg)>=p:null,...extraChecks(s,pe,med).map(x=>x[1])].filter(x=>x!==null);
+const c=[pe===null?null:pe<=15,b>0?p/b<=1.5:null,e!=null&&b>0?e/b>=.15:null,v!=null?v/p>=.03:null,pe&&g>=1?pe/g<=1:null,de!=null&&!FINANCE.has(s.sym)?de>=0&&de<=2:null,e>0&&b>0?Math.sqrt(22.5*e*b)>=p:null,e>0&&v!=null?v/e<=.7:null,v>0&&r>tg?v*(1+tg)/(r-tg)>=p:null,...extraChecks(s,pe,med).map(x=>x[1])].filter(x=>x!==null);
 const ok=c.filter(Boolean).length;
 return{sym:s.sym,liq:s.liq,pe,dy:v!=null&&p>0?v/p*100:null,ok,n:c.length,sc:c.length?ok/c.length:-1}}).sort((a,b)=>b.sc-a.sc||b.ok-a.ok||(b.dy||0)-(a.dy||0))}
 function compare(){
-const list=scoreStocks(S.stocks);
+const list=scoreStocks(S.stocks).sort((a,b)=>(b.n>=5)-(a.n>=5));
 const box=h('div',{});
 const draw=()=>{const rows=(window.cmpAll?list:list.slice(0,5)).map((x,i)=>{
-const bar=h('span',{},h('span',{}));
-bar.style.cssText='display:block;height:6px;border-radius:9px;background:var(--line);overflow:hidden;margin:6px 0';
-bar.firstChild.style.cssText='display:block;height:100%;width:'+Math.max(0,x.sc)*100+'%;background:'+(x.sc>=.7?'var(--ok)':x.sc>=.4?'var(--top)':'var(--mute)');
-const top=h('span',{},h('b',{},(i+1)+'. '+x.sym),h('span',{},x.n?'ผ่าน '+x.ok+'/'+x.n:'ข้อมูลไม่พอ'));
-top.style.cssText='display:flex;justify-content:space-between;gap:8px';
-const sub=h('small',{},'P/E '+(x.pe?x.pe.toFixed(1):'-')+' · ปันผล '+(x.dy!=null?x.dy.toFixed(1)+'%':'-')+(warnings(x)?' · ⚠️ '+warnings(x):''));
-const el=h('button',{type:'button',onclick:()=>{pick=x.sym;render();scrollTo(0,0)}},top,bar,sub);
-el.style.cssText='display:block;width:100%;text-align:left;border-radius:12px;padding:10px 12px;margin-top:8px;background:var(--bg);color:var(--ink);border:'+(x.sym===pick?'2px solid var(--top)':'1px solid var(--line)');
+const few=x.n<5,fill=h('i',{});
+fill.style.cssText='width:'+(few?0:x.sc*100)+'%;background:'+(x.sc>=.7?'var(--ok)':x.sc>=.4?'var(--top)':'var(--mute)');
+const chip=(t,bad)=>h('span',{className:bad?'bad':''},t);
+const el=h('button',{type:'button',className:'cmp'+(x.sym===pick?' on':''),onclick:()=>{pick=x.sym;render();scrollTo(0,0)}},
+h('span',{className:'ctop'},h('b',{},(i+1)+'. '+x.sym),h('span',{},few?'ข้อมูลน้อย '+x.ok+'/'+x.n:'ผ่าน '+x.ok+'/'+x.n)),
+h('span',{className:'cbar'},fill),
+h('span',{className:'chips'},chip('P/E '+(x.pe?x.pe.toFixed(1):'-')),chip('ปันผล '+(x.dy!=null?x.dy.toFixed(1)+'%':'-')),warnings(x)?warnings(x).split(' · ').map(w=>chip('⚠️ '+w,true)):''));
 return el});
 if(list.length>5){const m=h('button',{type:'button',onclick:()=>{window.cmpAll=!window.cmpAll;draw()}},window.cmpAll?'ซ่อน ▴':'ดูทั้งหมด ('+list.length+') ▾');
 m.style.cssText='display:block;width:100%;margin-top:8px;background:none;border:1px dashed var(--line);border-radius:12px';rows.push(m)}
