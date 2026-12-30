@@ -165,14 +165,14 @@ async function scan(){
  const worker=async()=>{while(next<parts.length){const part=parts[next++];
   try{const u=new URL(link);u.searchParams.set('symbols',part.join(','));
    const r=await(await fetch(u)).json();if(r.error)throw new Error(r.error);
-   part.forEach(sym=>{if(r.prices[sym])found.push({...r.info[sym],sym,p:r.prices[sym],v:r.info[sym].div});else failed++})}
+   part.forEach(sym=>{if(r.prices[sym])found.push({...S.stocks.find(x=>x.sym===sym),...r.info[sym],sym,p:r.prices[sym],v:r.info[sym].div});else failed++})}
   catch(e){failed+=part.length}
   done+=part.length;drawScan()}};
  await Promise.all([worker(),worker(),worker()]);
  // ต้องมีข้อมูลอย่างน้อย 5 เกณฑ์ กันหุ้นข้อมูลน้อยได้คะแนนสูงเกินจริง
- const ranked=scoreStocks(found).filter(x=>x.n>=5);
+ const scored=scoreStocks(found),ranked=scored.filter(x=>x.n>=5),lack=scored.filter(x=>x.n<5).map(x=>x.sym);
  const top=want=>ranked.filter(x=>abroad(x.sym)===want).slice(0,10).map(x=>({...x,data:found.find(s=>s.sym===x.sym)}));
- if(ranked.length)put('scan2',{d:iso(),th:top(false),world:top(true),count:found.length});
+ if(ranked.length)put('scan2',{d:iso(),th:top(false),world:top(true),count:found.length,lack});
  scanMsg=(ranked.length?'':'ยังจัดอันดับไม่ได้ ')+(failed?'ดึงไม่สำเร็จ '+failed+' ตัว':'');
  scanning=false;drawScan()}
 function scanner(){
@@ -191,6 +191,7 @@ function scanner(){
  const progress=scanning?[h('progress',{max:total,value:done}),h('small',{},'กำลังสแกน '+done+'/'+total+' ตัว เปิดแอปค้างไว้')]:'';
  const c=card(h('h2',{},'🏆 10 อันดับตามเกณฑ์'),h('small',{},saved?'ข้อมูลวันที่ '+thDate(saved.d)+' · สแกนได้ '+saved.count+' ตัว':'ยังไม่เคยสแกน'),tabs,progress,
   rows.length?rows:h('small',{},saved?'ไม่มีหุ้นที่ข้อมูลพอในหมวดนี้':''),h('small',{},scanMsg),b,
+  saved?.lack?.length?h('small',{},'ข้อมูลไม่พอ '+saved.lack.length+' ตัว: '+saved.lack.join(', ')+' · กรอกตัวเลขเองในฟอร์มวิเคราะห์หุ้น แล้วสแกนใหม่'):'',
   h('details',{},h('summary',{},'แก้รายชื่อหุ้นที่สแกน'),box),h('small',{},'คัดจากรายชื่อนี้เท่านั้น ไม่ใช่คำแนะนำซื้อขาย'));
  c.id='scan';c.classList.add('scan');return c}
 // สแกนเองวันละครั้งเมื่อเปิดแอป

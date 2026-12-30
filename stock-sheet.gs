@@ -4,9 +4,9 @@ function test() {
 
 const TOKEN = 'รหัสจะถูกใส่อัตโนมัติ';
 
-function getFinance(s, ccy, rate) {
+function getFinance(s, ccy, cache) {
   const now = Math.floor(Date.now() / 1000);
-  const types = 'annualBasicEPS,annualDilutedEPS,annualNetIncomeCommonStockholders,annualStockholdersEquity,annualTotalLiabilitiesNetMinorityInterest,annualOrdinarySharesNumber';
+  const types = 'annualBasicEPS,annualDilutedEPS,annualNetIncomeCommonStockholders,annualStockholdersEquity,annualCommonStockEquity,annualShareIssued,annualTotalLiabilitiesNetMinorityInterest,annualOrdinarySharesNumber';
   const r = UrlFetchApp.fetch('https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/' + encodeURIComponent(s) + '?type=' + types + '&period1=' + (now - 6 * 365 * 86400) + '&period2=' + now, { muteHttpExceptions: true });
   if (r.getResponseCode() !== 200) { Logger.log(s + ' งบ: HTTP ' + r.getResponseCode()); return {}; }
   const series = {};
@@ -17,11 +17,16 @@ function getFinance(s, ccy, rate) {
   const last = (k, back) => (series[k] || []).slice(-1 - (back || 0))[0];
   const val = v => v ? v.reportedValue.raw : null;
   const round = n => Math.round(n * 100) / 100;
-  const eq = last('annualStockholdersEquity'), sh = val(last('annualOrdinarySharesNumber')), debt = val(last('annualTotalLiabilitiesNetMinorityInterest'));
-  if (!eq || (eq.currencyCode && eq.currencyCode !== ccy)) return {};
-  const out = { asof: eq.asOfDate };
+  const eq = last('annualStockholdersEquity') || last('annualCommonStockEquity'), sh = val(last('annualOrdinarySharesNumber') || last('annualShareIssued')), debt = val(last('annualTotalLiabilitiesNetMinorityInterest'));
+  const first = eq || last('annualBasicEPS') || last('annualDilutedEPS');
+  if (!first) return {};
+  const fc = first.currencyCode || ccy;
+  if (fc !== ccy && s.indexOf('.') < 0) return {};
+  const rate = getRate(fc, cache);
+  if (!rate) return {};
+  const out = { asof: first.asOfDate };
   // EPS รายปี: ใช้ Basic ก่อน ถ้าไม่มีใช้ Diluted ถ้ายังไม่มีคำนวณจากกำไรสุทธิ / จำนวนหุ้น
-  const thb = v => !v.currencyCode || v.currencyCode === ccy;
+  const thb = v => !v.currencyCode || v.currencyCode === fc;
   const eps = {};
   const shares = {};
   (series.annualOrdinarySharesNumber || []).forEach(v => shares[v.asOfDate] = val(v));
@@ -39,8 +44,8 @@ function getFinance(s, ccy, rate) {
     if (past.length > 1) out.ea = round(past.reduce((a, v) => a + v, 0) / past.length * rate);
     if (prev > 0) out.g = round((now1 - prev) / prev * 100);
   }
-  if (sh > 0) out.b = round(val(eq) / sh * rate);
-  if (debt !== null && val(eq) > 0) out.de = round(debt / val(eq));
+  if (eq && sh > 0) out.b = round(val(eq) / sh * rate);
+  if (eq && debt !== null && val(eq) > 0) out.de = round(debt / val(eq));
   return out;
 }
 
@@ -76,7 +81,7 @@ function getData(symbols) {
   const since = Date.now() / 1000 - 365 * 86400;
   const cache = CacheService.getScriptCache();
   symbols.forEach(s => {
-    const hit = cache.get('v5:' + s);
+    const hit = cache.get('v6:' + s);
     if (hit) { const c = JSON.parse(hit); prices[s] = c.price; info[s] = c.info; return; }
     const y = toYahoo(s);
     if (!y) return;
@@ -95,11 +100,11 @@ function getData(symbols) {
     });
     try {
       // งบการเงินเปลี่ยนไม่บ่อย เก็บไว้ 6 ชั่วโมง
-      let f = JSON.parse(cache.get('fin:' + s) || 'null');
-      if (!f) { f = getFinance(y, ccy, rate); cache.put('fin:' + s, JSON.stringify(f), 21600); }
+      let f = JSON.parse(cache.get('fin2:' + s) || 'null');
+      if (!f) { f = getFinance(y, ccy, cache); if (f.asof) cache.put('fin2:' + s, JSON.stringify(f), 21600); }
       Object.assign(info[s], f);
     } catch (err) { Logger.log(s + ' งบ: ' + err); }
-    cache.put('v5:' + s, JSON.stringify({ price: prices[s], info: info[s] }), 60);
+    cache.put('v6:' + s, JSON.stringify({ price: prices[s], info: info[s] }), 60);
   });
   return { prices, info };
 }
