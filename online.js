@@ -149,7 +149,7 @@ const UNIVERSE=('ADVANC AOT AWC BANPU BBL BCP BCPG BDMS BEM BGRIM BH BJC BLA BTS
  'US:AAPL US:MSFT US:GOOGL US:AMZN US:META US:NVDA US:TSLA US:AVGO US:AMD US:INTC US:QCOM US:TXN US:MU US:ORCL US:CRM US:ADBE US:CSCO US:IBM US:NFLX US:DIS US:CMCSA US:T US:VZ US:JPM US:BAC US:WFC US:C US:GS US:MS US:V US:MA US:PYPL US:AXP US:BLK US:JNJ US:PFE US:MRK US:ABBV US:LLY US:UNH US:TMO US:ABT US:BMY US:KO US:PEP US:PG US:WMT US:COST US:TGT US:HD US:LOW US:MCD US:SBUX US:NKE US:XOM US:CVX US:COP US:CAT US:DE US:BA US:HON US:GE US:UPS US:LMT US:F US:GM US:NEE US:DUK US:SO US:O '+
  'HK:0700 HK:9988 HK:3690 HK:1810 HK:0005 HK:0941 HK:1299 HK:0388 HK:2318 HK:0939 HK:1398 HK:0883 JP:7203 JP:6758 JP:9984 JP:8306 JP:9432 JP:6861 JP:7974 JP:8058 JP:4502 JP:7267');
 const css=document.createElement('style');
-css.textContent='.scan .seg.three{grid-template-columns:repeat(3,1fr)}.scan .seg.three button{padding-left:4px;padding-right:4px;font-size:.85rem}.scan .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:10px 0;border-radius:14px;background:var(--bg)}.scan .seg button{margin:0;border:0;background:none;border-radius:11px}.scan .seg button.on{background:var(--top);color:#3a2f00;font-weight:700}.scan .rank{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;width:100%;margin:0 0 8px;padding:10px 12px;border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);text-align:left}.scan .no{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--line);font-weight:700}.scan .r1 .no{background:#ffd54a;color:#3a2f00}.scan .r2 .no{background:#d5dbe3;color:#2d3440}.scan .r3 .no{background:#e8b48a;color:#4a2a12}.scan .rank small{display:block;color:var(--mute)}.scan .bar{display:block;height:5px;margin:5px 0;border-radius:9px;background:var(--line);overflow:hidden}.scan .bar i{display:block;height:100%;background:var(--ok)}.scan .end{text-align:right;white-space:nowrap}.scan progress{width:100%;height:8px;accent-color:var(--ok)}.scan .main{width:100%;margin:6px 0}';
+css.textContent='.scan .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:8px 0;border-radius:99px;background:var(--bg)}.scan .seg.three{grid-template-columns:repeat(3,1fr)}.scan .seg button{border:0;background:none;padding:7px 4px;font-size:.85rem}.scan .seg button.on{background:var(--top);color:var(--on);font-weight:700}.scan .head{display:flex;justify-content:space-between;align-items:center;gap:8px}.scan .head h2{margin:0}.scan .head .main{width:auto;margin:0;padding:6px 12px;font-size:.85rem}.scan .rank{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;margin:0 0 8px;padding:10px 12px;border-radius:16px;background:var(--bg);text-align:left;white-space:normal}.scan .no{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--line);font-weight:700}.scan .r1 .no{background:#ffd54a;color:#3a2f00}.scan .r2 .no{background:#d5dbe3;color:#2d3440}.scan .r3 .no{background:#e8b48a;color:#4a2a12}.scan .rank b{font-size:1.05rem}.scan .rank small{display:block;color:var(--mute)}.scan .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.scan .chips span{padding:1px 8px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-size:.75rem}.scan .chips span.bad{border-color:#e5737a;color:#e5737a;font-weight:700}.scan .bar{display:block;height:4px;margin-top:6px;border-radius:9px;background:var(--line);overflow:hidden}.scan .bar i{display:block;height:100%;background:var(--ok)}.scan .end{text-align:right;white-space:nowrap}.scan h3{font-size:.95rem;margin:14px 0 8px}.scan details{margin:6px 0;color:var(--mute);font-size:.85rem}.scan progress{width:100%;height:8px;accent-color:var(--ok)}';
 document.head.append(css);
 let scanning=false,scanMsg='',done=0,total=0,area='th',kind='score';
 const symbolsOf=t=>[...new Set(t.toUpperCase().split(/[\s,]+/).filter(x=>/^([A-Z]{2}:)?[A-Z0-9&.\-]{1,12}$/.test(x)))].slice(0,700);
@@ -174,9 +174,10 @@ async function scan(){
  await fill(link,found);
  const scored=scoreStocks(found),ranked=scored.filter(x=>x.n>=5),lack=scored.filter(x=>x.n<5).map(x=>x.sym);
  const byDy=(a,b)=>(b.dy||0)-(a.dy||0);
- const lists={score:ranked,div:scored.filter(x=>x.dy>0).sort(byDy),warn:scored.filter(x=>warnings(x)).sort(byDy)};
- const top=want=>Object.fromEntries(Object.entries(lists).map(([k,l])=>[k,l.filter(x=>abroad(x.sym)===want).slice(0,10).map(x=>({...x,data:found.find(s=>s.sym===x.sym)}))]));
- if(scored.length)put('scan4',{d:iso(),th:top(false),world:top(true),count:found.length,size:list.length,lack});
+ // หุ้นที่มีป้ายเตือนอยู่แท็บป้ายเตือนที่เดียว ไม่ซ้ำกับตามเกณฑ์และปันผล
+ const lists={score:ranked.filter(x=>!warnings(x)),div:scored.filter(x=>x.dy>0&&!warnings(x)).sort(byDy),warn:scored.filter(x=>warnings(x)).sort(byDy)};
+ const top=want=>Object.fromEntries(Object.entries(lists).map(([k,l])=>[k,l.filter(x=>abroad(x.sym)===want).slice(0,k==='warn'?undefined:10).map(x=>({...x,data:found.find(s=>s.sym===x.sym)}))]));
+ if(scored.length)put('scan5',{d:iso(),th:top(false),world:top(true),count:found.length,size:list.length,lack});
  scanMsg=(scored.length?'':'ยังจัดอันดับไม่ได้ ')+(failed?'ดึงไม่สำเร็จ '+failed+' ตัว':'');
  scanning=false;drawScan()}
 // เติมตัวที่ยังขาด: ลอง Yahoo ซ้ำทีละชุด แล้วใช้ Finnhub กับหุ้นอเมริกา
@@ -191,25 +192,35 @@ async function fill(link,found){
    part.forEach(x=>Object.assign(x,r.info?.[x.sym]))}catch(e){}}
 }
 function scanner(){
- const saved=get('scan4'),b=btn(scanning?'กำลังสแกน':'🔄 สแกนใหม่',scan,'main');b.disabled=scanning;
+ const saved=get('scan5'),b=btn(scanning?'กำลังสแกน':'🔄 สแกนใหม่',scan,'main');b.disabled=scanning;
  const tabs=h('div',{className:'seg'},[['th','🇹🇭 หุ้นไทย'],['world','🌏 ต่างประเทศ']].map(([k,n])=>btn(n,()=>{area=k;drawScan()},area===k?'on':'')));
   const kinds=h('div',{className:'seg three'},[['score','🏆 ตามเกณฑ์'],['div','💰 ปันผล'],['warn','⚠️ ป้ายเตือน']].map(([k,n])=>btn(n,()=>{kind=k;drawScan()},kind===k?'on':'')));
- const rows=(saved?.[area]?.[kind]||[]).map((x,i)=>{
+ const list=saved?.[area]?.[kind]||[];
+ const rank=(x,i)=>{
   const fill=h('i',{});fill.style.width=Math.round(x.sc*100)+'%';
-  const e=h('button',{type:'button',className:'rank r'+(i+1),onclick:()=>{
+  const chip=(t,bad)=>h('span',{className:bad?'bad':''},t);
+  return h('button',{type:'button',className:kind==='warn'?'rank':'rank r'+(i+1),onclick:()=>{
     const{div,...s}=x.data;if(!S.stocks.some(y=>y.sym===s.sym))S.stocks.push(s);pick=s.sym;save();scrollTo(0,0)}},
    h('span',{className:'no'},i+1),
-   h('span',{},h('b',{},x.sym),h('span',{className:'bar'},fill),h('small',{},'P/E '+(x.pe?x.pe.toFixed(1):'-')+' · ปันผล '+(x.dy!=null?x.dy.toFixed(1)+'%':'-')),warnings(x)?h('small',{},'⚠️ '+warnings(x)+' ควรเช็กก่อน'):''),
-   h('span',{className:'end'},h('b',{},kind==='score'?x.ok+'/'+x.n:x.dy!=null?x.dy.toFixed(1)+'%':'-'),h('small',{},money(x.data.p))));
-  return e});
+   h('span',{},h('b',{},x.sym),h('small',{},money(x.data.p)),
+    h('span',{className:'chips'},chip('P/E '+(x.pe?x.pe.toFixed(1):'-'),x.pe>0&&x.pe<4),chip('ปันผล '+(x.dy!=null?x.dy.toFixed(1)+'%':'-'),x.dy>12)),
+    kind==='score'?h('span',{className:'bar'},fill):''),
+   h('span',{className:'end'},h('b',{},kind==='score'?x.ok+'/'+x.n:kind==='div'?x.dy.toFixed(1)+'%':'⚠️'),h('small',{},kind==='score'?'ผ่านเกณฑ์':kind==='div'?'ปันผล':'ควรเช็ก')))};
+ // แท็บป้ายเตือนแยกตามสาเหตุ หุ้นหนึ่งตัวอยู่กลุ่มเดียว
+ const hiDy=x=>x.dy>12,loPe=x=>x.pe>0&&x.pe<4;
+ const rows=kind!=='warn'?list.map(rank):[['💰 ปันผลสูงผิดปกติ',x=>hiDy(x)&&!loPe(x)],['📉 P/E ต่ำผิดปกติ',x=>loPe(x)&&!hiDy(x)],['❗ เข้าทั้งสองข้อ',x=>hiDy(x)&&loPe(x)]].flatMap(([name,is])=>{
+  const g=list.filter(is);return g.length?[h('h3',{},name+' ('+g.length+' ตัว)'),...g.map(rank)]:[]});
  const progress=scanning?[h('progress',{max:total,value:done}),h('small',{},'กำลังสแกน '+done+'/'+total+' ตัว เปิดแอปค้างไว้')]:'';
- const c=card(h('h2',{},'🏆 10 อันดับหุ้น'),h('small',{},saved?'ข้อมูลวันที่ '+thDate(saved.d)+' · สแกนได้ '+saved.count+' ตัว':'ยังไม่เคยสแกน'),tabs,kinds,kind==='div'?h('small',{},'เรียงจากอัตราปันผลย้อนหลัง 1 ปี ตัวสูงมากควรเช็กก่อน'):'',progress,
-  rows.length?rows:h('small',{},saved?'ไม่มีหุ้นในหมวดนี้':''),h('small',{},scanMsg),b,
-  saved?.lack?.length?h('small',{},'ข้อมูลไม่พอ '+saved.lack.length+' ตัว: '+saved.lack.slice(0,30).join(', ')+(saved.lack.length>30?' …':'')+' · กรอกตัวเลขเองในฟอร์มวิเคราะห์หุ้น แล้วสแกนใหม่'):'',
-  h('small',{},'คัดจากรายชื่อนี้เท่านั้น ไม่ใช่คำแนะนำซื้อขาย'));
+ b.textContent=scanning?'กำลังสแกน':'🔄 สแกนใหม่';
+ const c=card(h('div',{className:'head'},h('h2',{},'🏆 อันดับหุ้น'),b),
+  h('small',{},saved?'ข้อมูลวันที่ '+thDate(saved.d)+' · สแกนได้ '+saved.count+' ตัว':'ยังไม่เคยสแกน'),tabs,kinds,progress,
+  h('small',{},{score:'10 อันดับที่ผ่านเกณฑ์มากสุด',div:'10 อันดับปันผลย้อนหลัง 1 ปี',warn:'ตัวที่ตัวเลขผิดปกติ แยกตามสาเหตุ'}[kind]),
+  rows.length?rows:h('p',{},saved?'ไม่มีหุ้นในหมวดนี้':'กด "สแกนใหม่" เพื่อเริ่ม'),h('small',{},scanMsg),
+  saved?.lack?.length?h('details',{},h('summary',{},'ข้อมูลไม่พอ '+saved.lack.length+' ตัว'),saved.lack.slice(0,30).join(', ')+(saved.lack.length>30?' …':'')+' · กรอกตัวเลขเองในฟอร์มวิเคราะห์หุ้น แล้วสแกนใหม่'):'',
+  h('small',{},'คัดจากรายชื่อในแอปเท่านั้น ไม่ใช่คำแนะนำซื้อขาย'));
  c.id='scan';c.classList.add('scan');return c}
 // สแกนเองวันละครั้งเมื่อเปิดแอป
-setTimeout(()=>{if(navigator.onLine&&(cfg.stockUrl||get('stockUrl'))&&(get('scan4')?.d!==iso()||get('scan4')?.size!==symbolsOf(UNIVERSE).length))scan()},3000);
+setTimeout(()=>{if(navigator.onLine&&(cfg.stockUrl||get('stockUrl'))&&(get('scan5')?.d!==iso()||get('scan5')?.size!==symbolsOf(UNIVERSE).length))scan()},3000);
 PAGES['วิเคราะห์หุ้น']=()=>{const[saved,...rest]=stockPage(),s=S.stocks.find(x=>x.sym===pick)||S.stocks.find(x=>x.closes?.length>1);
  return[stockPrices(),scanner(),saved,...(s?[priceChart(s),technical(s)]:[]),...rest]};
 
