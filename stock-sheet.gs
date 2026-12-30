@@ -76,6 +76,26 @@ function getRate(ccy, cache) {
   return rate;
 }
 
+// คีย์อยู่หลังบ้านเท่านั้น ห้ามใส่คีย์จริงในไฟล์บน GitHub
+const FINNHUB_KEY = '';
+
+// เติมช่องที่ Yahoo ไม่มี (หุ้นอเมริกา)
+function addFinnhub(sym, o, rate, cache) {
+  if (!FINNHUB_KEY || (o.e != null && o.b != null)) return;
+  let m = JSON.parse(cache.get('fh:' + sym) || 'null');
+  if (!m) {
+    const r = UrlFetchApp.fetch('https://finnhub.io/api/v1/stock/metric?metric=all&symbol=' + encodeURIComponent(sym) + '&token=' + FINNHUB_KEY, { muteHttpExceptions: true });
+    Utilities.sleep(1100);
+    if (r.getResponseCode() !== 200) { Logger.log(sym + ' Finnhub: HTTP ' + r.getResponseCode()); return; }
+    const a = JSON.parse(r.getContentText()).metric || {};
+    m = { e: a.epsTTM, b: a.bookValuePerShareQuarterly || a.bookValuePerShareAnnual, de: a['totalDebt/totalEquityQuarterly'], g: a.epsGrowthTTMYoy };
+    cache.put('fh:' + sym, JSON.stringify(m), 21600);
+  }
+  [['e', rate], ['b', rate], ['de', 1], ['g', 1]].forEach(x => {
+    if (o[x[0]] == null && typeof m[x[0]] === 'number') o[x[0]] = Math.round(m[x[0]] * x[1] * 100) / 100;
+  });
+}
+
 function getData(symbols) {
   const prices = {}, info = {};
   const since = Date.now() / 1000 - 365 * 86400;
@@ -104,7 +124,9 @@ function getData(symbols) {
       if (!f) { f = getFinance(y, ccy, cache); if (f.asof) cache.put('fin2:' + s, JSON.stringify(f), 21600); }
       Object.assign(info[s], f);
     } catch (err) { Logger.log(s + ' งบ: ' + err); }
-    cache.put('v6:' + s, JSON.stringify({ price: prices[s], info: info[s] }), 60);
+    const us = s.indexOf('US:') === 0;
+    try { if (us) addFinnhub(s.slice(3), info[s], rate, cache); } catch (err) { Logger.log(s + ' Finnhub: ' + err); }
+    if (!(us && info[s].b == null)) cache.put('v6:' + s, JSON.stringify({ price: prices[s], info: info[s] }), 60);
   });
   return { prices, info };
 }

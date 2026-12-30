@@ -72,7 +72,7 @@ let fetching=false,edited=0,fetchedAt=0;
 addEventListener('input',()=>edited=Date.now());
 addEventListener('submit',()=>{edited=0;setTimeout(()=>autoPrices())});
 function stockPrices(){
- const url=h('input',{type:'url',value:(get('stockUrl')||cfg.stockUrl)||'',placeholder:'ลิงก์ /exec?token=รหัสลับ',ariaLabel:'ลิงก์สคริปต์ Google Sheets',style:'width:100%'}),st=h('small',{},get('stockAt')?'อัปเดตอัตโนมัติทุก 5 นาที · ล่าสุด '+get('stockAt'):'อัปเดตอัตโนมัติทุก 5 นาที');
+ const url=h('input',{type:'url',value:cfg.stockUrl||get('stockUrl')||'',placeholder:'ลิงก์ /exec?token=รหัสลับ',ariaLabel:'ลิงก์สคริปต์ Google Sheets',style:'width:100%'}),st=h('small',{},get('stockAt')?'อัปเดตอัตโนมัติทุก 5 นาที · ล่าสุด '+get('stockAt'):'อัปเดตอัตโนมัติทุก 5 นาที');
  url.onchange=()=>put('stockUrl',url.value.trim());
  const b=btn('อัปเดตราคา',async()=>{
   if(!url.value||!S.stocks.length){st.textContent=url.value?'บันทึกหุ้นอย่างน้อยหนึ่งตัวก่อน':'ใส่ลิงก์สคริปต์ก่อน';return}
@@ -85,7 +85,7 @@ function stockPrices(){
    if(b.dataset.quiet){if(JSON.stringify(S.stocks)!==before){try{localStorage.setItem('stocks',JSON.stringify(S.stocks))}catch(e){}window.cloudChanged?.();if(!document.activeElement?.matches('input,select,textarea'))render()}}else{save();alert(miss.length?'ไม่พบราคา: '+miss.join(', '):'อัปเดตราคาแล้ว')}}
   catch(e){st.textContent='ดึงราคาไม่สำเร็จ: '+e.message}
   fetching=false;b.disabled=false},'main');
- return card(h('h2',{},'ราคาจาก Google Sheets'),url,h('small',{},'หุ้นต่างประเทศใส่ US:AAPL, HK:0700 หรือ JP:7203 · ราคาแปลงเป็นบาท'),b,st)}
+ return card(h('h2',{},'ราคาจาก Google Sheets'),cfg.stockUrl?'':url,h('small',{},'หุ้นต่างประเทศใส่ US:AAPL, HK:0700 หรือ JP:7203 · ราคาแปลงเป็นบาท'),b,st)}
 const stockPage=PAGES['วิเคราะห์หุ้น'];
 let range='1Y';
 function priceChart(s){
@@ -154,9 +154,9 @@ document.head.append(css);
 let scanning=false,scanMsg='',done=0,total=0,area='th';
 const symbolsOf=t=>[...new Set(t.toUpperCase().split(/[\s,]+/).filter(x=>/^([A-Z]{2}:)?[A-Z0-9&.\-]{1,12}$/.test(x)))].slice(0,700);
 const abroad=sym=>sym.includes(':');
-function drawScan(){const old=document.getElementById('scan');if(!old)return;const open=old.querySelector('details').open,c=scanner();c.querySelector('details').open=open;old.replaceWith(c)}
+function drawScan(){const old=document.getElementById('scan');if(!old)return;old.replaceWith(scanner())}
 async function scan(){
- const link=get('stockUrl')||cfg.stockUrl,list=symbolsOf(get('universe')||UNIVERSE);
+ const link=cfg.stockUrl||get('stockUrl'),list=symbolsOf(UNIVERSE);
  if(scanning)return;
  if(!link){scanMsg='ใส่ลิงก์สคริปต์ก่อน';drawScan();return}
  scanning=true;done=0;total=list.length;scanMsg='';drawScan();
@@ -187,24 +187,9 @@ async function fill(link,found){
   try{const u=new URL(link);u.searchParams.set('symbols',part.map(x=>x.sym).join(','));
    const r=await(await fetch(u)).json();
    part.forEach(x=>Object.assign(x,r.info?.[x.sym]))}catch(e){}}
- const key=get('finnhubKey');if(!key)return;
- const us=found.filter(x=>x.sym.startsWith('US:')&&x.rate>0&&need(x));
- for(let i=0;i<us.length;i++){
-  const x=us[i];scanMsg='เติมข้อมูลจาก Finnhub '+(i+1)+'/'+us.length;drawScan();
-  try{const res=await fetch('https://finnhub.io/api/v1/stock/metric?metric=all&symbol='+encodeURIComponent(x.sym.slice(3))+'&token='+encodeURIComponent(key));
-   if(res.status===401||res.status===403){scanMsg='คีย์ Finnhub ใช้ไม่ได้';return}
-   const m=(await res.json()).metric||{};
-   const add=(k,v,rate)=>{if(x[k]==null&&typeof v==='number')x[k]=Math.round(v*rate*100)/100};
-   add('e',m.epsTTM,x.rate);add('b',m.bookValuePerShareQuarterly??m.bookValuePerShareAnnual,x.rate);
-   add('de',m['totalDebt/totalEquityQuarterly']??m['totalDebt/totalEquityAnnual'],1);add('g',m.epsGrowthTTMYoy,1)}catch(e){}
-  // แพ็กเกจฟรีจำกัด 60 ครั้งต่อนาที
-  await new Promise(ok=>setTimeout(ok,1100))}}
+}
 function scanner(){
  const saved=get('scan3'),b=btn(scanning?'กำลังสแกน':'🔄 สแกนใหม่',scan,'main');b.disabled=scanning;
- const box=h('textarea',{rows:6,value:get('universe')||UNIVERSE,ariaLabel:'รายชื่อหุ้นที่ให้สแกน',style:'width:100%;font:inherit'});
- box.onchange=()=>put('universe',symbolsOf(box.value).join(' '));
- const fk=h('input',{type:'password',value:get('finnhubKey')||'',placeholder:'คีย์ Finnhub (ไม่บังคับ)',ariaLabel:'คีย์ Finnhub',style:'width:100%'});
- fk.onchange=()=>put('finnhubKey',fk.value.trim());
  const tabs=h('div',{className:'seg'},[['th','🇹🇭 หุ้นไทย'],['world','🌏 ต่างประเทศ']].map(([k,n])=>btn(n,()=>{area=k;drawScan()},area===k?'on':'')));
  const rows=(saved?.[area]||[]).map((x,i)=>{
   const fill=h('i',{});fill.style.width=Math.round(x.sc*100)+'%';
@@ -218,10 +203,10 @@ function scanner(){
  const c=card(h('h2',{},'🏆 10 อันดับตามเกณฑ์'),h('small',{},saved?'ข้อมูลวันที่ '+thDate(saved.d)+' · สแกนได้ '+saved.count+' ตัว':'ยังไม่เคยสแกน'),tabs,progress,
   rows.length?rows:h('small',{},saved?'ไม่มีหุ้นที่ข้อมูลพอในหมวดนี้':''),h('small',{},scanMsg),b,
   saved?.lack?.length?h('small',{},'ข้อมูลไม่พอ '+saved.lack.length+' ตัว: '+saved.lack.slice(0,30).join(', ')+(saved.lack.length>30?' …':'')+' · กรอกตัวเลขเองในฟอร์มวิเคราะห์หุ้น แล้วสแกนใหม่'):'',
-  h('details',{},h('summary',{},'แก้รายชื่อหุ้นที่สแกน'),box),h('small',{},'แหล่งข้อมูลเสริมหุ้นอเมริกา สมัครฟรีที่ finnhub.io'),fk,h('small',{},'คัดจากรายชื่อนี้เท่านั้น ไม่ใช่คำแนะนำซื้อขาย'));
+  h('small',{},'คัดจากรายชื่อนี้เท่านั้น ไม่ใช่คำแนะนำซื้อขาย'));
  c.id='scan';c.classList.add('scan');return c}
 // สแกนเองวันละครั้งเมื่อเปิดแอป
-setTimeout(()=>{if(navigator.onLine&&(get('stockUrl')||cfg.stockUrl)&&(get('scan3')?.d!==iso()||get('scan3')?.size!==symbolsOf(get('universe')||UNIVERSE).length))scan()},3000);
+setTimeout(()=>{if(navigator.onLine&&(cfg.stockUrl||get('stockUrl'))&&(get('scan3')?.d!==iso()||get('scan3')?.size!==symbolsOf(UNIVERSE).length))scan()},3000);
 PAGES['วิเคราะห์หุ้น']=()=>{const[saved,...rest]=stockPage(),s=S.stocks.find(x=>x.sym===pick)||S.stocks.find(x=>x.closes?.length>1);
  return[stockPrices(),scanner(),saved,...(s?[priceChart(s),technical(s)]:[]),...rest]};
 
@@ -231,7 +216,7 @@ PAGES['ภาพรวม']=()=>{const a=alerts();return[...(a.length?[card(h('h
 render();notify();
 // ดึงราคาเอง: ตอนเปิดแอป ทุก 5 นาที และตอนกลับมาที่แอป (พักไว้ถ้าเพิ่งพิมพ์ เพื่อไม่ให้ข้อความหาย)
 function autoPrices(){
- if(document.hidden||!navigator.onLine||!(get('stockUrl')||cfg.stockUrl)||!S.stocks.length||Date.now()-edited<120000)return;
+ if(document.hidden||!navigator.onLine||!(cfg.stockUrl||get('stockUrl'))||!S.stocks.length||Date.now()-edited<120000)return;
  const q=stockPrices().querySelector('button');q.dataset.quiet=1;q.click()}
 setTimeout(autoPrices);setInterval(autoPrices,300000);
 document.addEventListener('visibilitychange',()=>{if(Date.now()-fetchedAt>60000)autoPrices()});
