@@ -129,6 +129,7 @@ h3{font-size:.95rem;margin:16px 0 6px}
 .cbar{display:block;height:6px;margin:8px 0;border-radius:9px;background:var(--line);overflow:hidden}.cbar i{display:block;height:100%}
 .chips{display:flex;flex-wrap:wrap;gap:4px}.chips span{padding:1px 8px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-size:.75rem;font-weight:400}
 .chips span.bad{border-color:#e5737a;color:#d9534f}
+.xrow.mid i{background:var(--top);color:var(--on)}.xrow.risk i{width:auto;min-width:36px;padding:0 6px;border-radius:99px;font-size:.75rem}
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
@@ -323,6 +324,10 @@ h('div',{},h('h2',{},x.sym),h('b',{},!total?'ข้อมูลยังไม�
 iv>0?'':h('div',{className:'rtiles'},tile('ราคาตอนนี้',money(p)),tile('ราคาควรซื้อ (IV)',iv===null?'–':money(Math.round(iv*(1-mos)*100)/100))),
 notes.length?h('div',{className:'plan'},h('b',{},'🔎 คุณภาพกำไร'),notes.map(t=>h('small',{},t))):'',
 radar(e===null?'':h('small',{},'Earnings Yield '+(e/p*100).toFixed(2)+'% · ไม่นับเป็นเกณฑ์')),
+(()=>{const list=riskList({...S.stocks.find(y=>y.sym===x.sym),...x},S.stocks),known=list.filter(a=>a[1]!==null),hi=known.filter(a=>a[1]===2).length,mid=known.filter(a=>a[1]===1).length;
+return h('section',{},h('h3',{},'🛡️ ความเสี่ยง · '+(known.length<3?'ข้อมูลไม่พอ':hi>=2?'สูง':hi||mid>=2?'ปานกลาง':'ค่อนข้างต่ำ')),
+list.map(([t,l,v])=>h('div',{className:'xrow risk '+(l===null?'na':l===2?'bad':l===1?'mid':'good')},h('i',{},l===null?'–':l===2?'สูง':l===1?'กลาง':'ต่ำ'),h('span',{},t+' '+v))),
+h('small',{},'ดูจากข้อมูลย้อนหลัง ไม่รวมข่าวหรือความเสี่ยงของธุรกิจ'))})(),
 (()=>{const s={...S.stocks.find(y=>y.sym===x.sym),...x},n=normEps(s),list=extraChecks(s,n>0?p/n:null,sectorPE([]));
 const done=list.filter(x=>x[1]!==null);
 return h('section',{},h('h3',{},'🔍 ตรวจเพิ่ม · ผ่าน '+done.filter(x=>x[1]).length+'/'+done.length),
@@ -557,6 +562,21 @@ function extraChecks(s,pe,med){
   ['เงินสดอิสระพอจ่ายปันผล',!fin&&s.fcf!=null&&s.dp>0?s.fcf>=s.dp:null],
   ['จ่ายปันผลต่อเนื่อง 5 ปีขึ้นไป',s.dyr!=null?s.dyr>=5:null],
   ['P/E ไม่สูงกว่าค่ากลางกลุ่ม'+(m?' '+SECTOR[s.sym]+' ('+m.toFixed(1)+')':''),pe&&m?pe<=m:null]]}
+// ความเสี่ยง: ระดับ 0 ต่ำ, 1 กลาง, 2 สูง, null ไม่มีข้อมูล
+function riskList(s,stocks){
+ const c=(s.closes||[]).filter(v=>v>0),lv=(v,mid,hi)=>v>hi?2:v>mid?1:0,out=[];
+ let vol=null,dd=null;
+ if(c.length>=60){const r=c.slice(1).map((v,i)=>v/c[i]-1),m=r.reduce((a,x)=>a+x,0)/r.length;
+  vol=Math.sqrt(r.reduce((a,x)=>a+(x-m)**2,0)/(r.length-1)*245)*100;
+  let top=c[0];dd=0;c.forEach(v=>{top=Math.max(top,v);dd=Math.max(dd,(top-v)/top*100)})}
+ out.push(['ราคาผันผวนต่อปี',vol===null?null:lv(vol,25,40),vol===null?'':vol.toFixed(1)+'%']);
+ out.push(['เคยร่วงจากจุดสูงสุดใน 1 ปี',dd===null?null:lv(dd,20,35),dd===null?'':dd.toFixed(1)+'%']);
+ out.push(['หนี้สินต่อทุน',s.de==null||FINANCE.has(s.sym)?null:s.de<0?2:lv(s.de,1,2),s.de==null||FINANCE.has(s.sym)?'':s.de+' เท่า']);
+ out.push(['ปีที่ขาดทุน',s.ny>=3?lv(s.loss,0,1):null,s.ny>=3?s.loss+' จาก '+s.ny+' ปี':'']);
+ out.push(['สภาพคล่อง',s.liq==null?null:s.liq<1e6?2:s.liq<1e7?1:0,s.liq==null?'':(s.liq/1e6).toFixed(1)+' ล้านบาท/วัน']);
+ const total=stocks.reduce((a,x)=>a+(x.q>0&&x.p>0?x.q*x.p:0),0),mine=s.q>0&&s.p>0?s.q*s.p/total*100:null;
+ if(mine!==null&&total>0)out.push(['สัดส่วนในพอร์ตของเรา',lv(mine,25,40),mine.toFixed(1)+'%']);
+ return out}
 function scoreStocks(arr){const med=sectorPE(arr);return arr.map(s=>{const{p,b,v,g,de}=s,e=normEps(s),pe=e>0?p/e:null,r=(s.r??10)/100,tg=(s.tg??3)/100;
 const c=[pe===null?null:pe<=15,b>0?p/b<=1.5:null,e!=null&&b>0?e/b>=.15:null,v!=null?v/p>=.03:null,pe&&g>=1?pe/g<=1:null,de!=null&&!FINANCE.has(s.sym)?de>=0&&de<=2:null,e>0&&b>0?Math.sqrt(22.5*e*b)>=p:null,e>0&&v!=null?v/e<=.7:null,v>0&&r>tg?v*(1+tg)/(r-tg)>=p:null,...extraChecks(s,pe,med).map(x=>x[1])].filter(x=>x!==null);
 const ok=c.filter(Boolean).length;
