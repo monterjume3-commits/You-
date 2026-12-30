@@ -121,7 +121,7 @@ function getData(symbols) {
   const since = Date.now() / 1000 - 365 * 86400;
   const cache = CacheService.getScriptCache();
   symbols.forEach(s => {
-    const hit = cache.get('v7:' + s);
+    const hit = cache.get('v8:' + s);
     if (hit) { const c = JSON.parse(hit); prices[s] = c.price; info[s] = c.info; return; }
     const y = toYahoo(s);
     if (!y) return;
@@ -132,7 +132,8 @@ function getData(symbols) {
     const thb = n => Math.round(n * rate * 100) / 100;
     prices[s] = thb(m.regularMarketPrice);
     const div = Object.values((d.events || {}).dividends || {}).filter(x => x.date >= since).reduce((a, x) => a + x.amount, 0);
-    info[s] = { div: Math.round(div * rate * 10000) / 10000, high: thb(m.fiftyTwoWeekHigh), low: thb(m.fiftyTwoWeekLow), closes: [], dates: [], ccy: ccy, rate: rate, native: m.regularMarketPrice };
+    const divs = Object.values((d.events || {}).dividends || {}).filter(x => x.date >= since).map(x => [new Date((x.date + 7 * 3600) * 1000).getUTCMonth(), Math.round(x.amount * rate * 10000) / 10000]);
+    info[s] = { divs: divs, div: Math.round(div * rate * 10000) / 10000, high: thb(m.fiftyTwoWeekHigh), low: thb(m.fiftyTwoWeekLow), closes: [], dates: [], ccy: ccy, rate: rate, native: m.regularMarketPrice };
     d.indicators.quote[0].close.forEach((v, i) => {
       if (!(v > 0)) return;
       info[s].closes.push(thb(v));
@@ -155,14 +156,66 @@ function getData(symbols) {
     } catch (err) { Logger.log(s + ' งบ: ' + err); }
     const us = s.indexOf('US:') === 0;
     try { if (us) addFinnhub(s.slice(3), info[s], rate, cache); } catch (err) { Logger.log(s + ' Finnhub: ' + err); }
-    if (!(us && info[s].b == null)) cache.put('v7:' + s, JSON.stringify({ price: prices[s], info: info[s] }), 60);
+    if (!(us && info[s].b == null)) cache.put('v8:' + s, JSON.stringify({ price: prices[s], info: info[s] }), 60);
   });
   return { prices, info };
+}
+
+// ---- ดึงข้อมูลเก็บไว้ล่วงหน้า: รัน setup หนึ่งครั้งในหน้าแก้ไขสคริปต์ ----
+function setup() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'refresh').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('refresh').timeBased().everyHours(1).create();
+  refresh();
+}
+function savedList() { return String(PropertiesService.getScriptProperties().getProperty('list') || '').split(',').filter(String); }
+function remember(symbols) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return;
+  try {
+    const list = savedList(), add = symbols.filter(s => list.indexOf(s) < 0);
+    if (add.length) PropertiesService.getScriptProperties().setProperty('list', list.concat(add).join(','));
+  } finally { lock.releaseLock(); }
+}
+function store(data) {
+  const out = {};
+  Object.keys(data.prices).forEach(s => {
+    const i = Object.assign({}, data.info[s]), c = i.closes || [];
+    if (c.length >= 60) {
+      const r = c.slice(1).map((v, k) => v / c[k] - 1), m = r.reduce((a, x) => a + x, 0) / r.length;
+      i.vol = Math.round(Math.sqrt(r.reduce((a, x) => a + (x - m) * (x - m), 0) / (r.length - 1) * 245) * 1000) / 10;
+      let top = c[0], dd = 0;
+      c.forEach(v => { top = Math.max(top, v); dd = Math.max(dd, (top - v) / top); });
+      i.dd = Math.round(dd * 1000) / 10;
+    }
+    delete i.closes; delete i.dates;
+    out['q:' + s] = JSON.stringify({ p: data.prices[s], i: i, t: Date.now() });
+  });
+  PropertiesService.getScriptProperties().setProperties(out);
+}
+// ทำงานทุกชั่วโมง ดึงเฉพาะตัวที่ข้อมูลเก่ากว่า 20 ชั่วโมง ครั้งละไม่เกิน 4 นาที
+function refresh() {
+  const start = Date.now(), all = PropertiesService.getScriptProperties().getProperties();
+  const age = s => all['q:' + s] ? JSON.parse(all['q:' + s]).t : 0;
+  const due = savedList().filter(s => start - age(s) > 20 * 3600000).sort((a, b) => age(a) - age(b));
+  for (let k = 0; k < due.length && Date.now() - start < 240000; k += 5) {
+    try { store(getData(due.slice(k, k + 5))); } catch (err) { Logger.log(err); }
+  }
+}
+function savedData() {
+  const all = PropertiesService.getScriptProperties().getProperties(), prices = {}, info = {};
+  Object.keys(all).forEach(k => {
+    if (k.indexOf('q:') !== 0) return;
+    const x = JSON.parse(all[k]);
+    if (Date.now() - x.t < 3 * 86400000) { prices[k.slice(2)] = x.p; info[k.slice(2)] = x.i; }
+  });
+  return { prices: prices, info: info };
 }
 
 function doGet(e) {
   const json = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
   if (e.parameter.token !== TOKEN) return json({ error: 'รหัสไม่ถูกต้อง' });
+  if (e.parameter.action === 'all') return json(savedData());
   const symbols = String(e.parameter.symbols || '').split(',').filter(s => /^([A-Z]{2}:)?[A-Z0-9&.\-]{1,12}$/.test(s)).slice(0, 30);
+  try { remember(symbols); } catch (err) { Logger.log(err); }
   return json(getData(symbols));
 }

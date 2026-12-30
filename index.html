@@ -356,7 +356,7 @@ side=btn('ยกเลิก',()=>{marked=null;render()})}
 else if(syms.length)side=btn('แก้ไข',()=>{marked=new Set();render()});
 if(side)side.style.cssText='flex:none;border:0;background:none;padding:4px 0;font-size:14px;text-decoration:underline;color:var(--ink);opacity:.65';
 const stHead=h('div',{className:'row'},h('h2',{},'⭐ หุ้นที่บันทึกไว้'+(syms.length?' ('+syms.length+')':'')),side);
-return[card(stHead,syms.length?'':h('small',{},'ยังไม่มี กรอกข้อมูลด้านล่างแล้วกดคำนวณเพื่อบันทึก'),marked?h('small',{},'แตะชื่อหุ้นที่ต้องการลบ'):'',stGrid,drop),...(cur?[track(cur)]:[]),f,result,...(S.stocks.length?[compare()]:[])]},
+return[card(stHead,syms.length?'':h('small',{},'ยังไม่มี กรอกข้อมูลด้านล่างแล้วกดคำนวณเพื่อบันทึก'),marked?h('small',{},'แตะชื่อหุ้นที่ต้องการลบ'):'',stGrid,drop),...(cur?[track(cur)]:[]),f,result,...(S.stocks.length?[compare(),portfolio()]:[])]},
 'ความรู้การเงิน':()=>[
 ['💰 แบ่งเงินแบบ 50/30/20','รายได้หลังหักภาษี: 50% สิ่งจำเป็น, 30% สิ่งที่อยากได้, 20% ออมหรือจ่ายหนี้เพิ่ม ปรับสัดส่วนตามชีวิตจริงได้'],
 ['🛟 เงินสำรองฉุกเฉิน','เก็บไว้ราว 3–6 เท่าของรายจ่ายต่อเดือน ในที่ที่ถอนได้เร็ว ถ้ารายได้ไม่แน่นอนควรเก็บมากกว่านั้น'],
@@ -427,6 +427,7 @@ function divTax(){
   h('b',{},'🇹🇭 หุ้นไทย'),num('thai','ปันผลทั้งปีก่อนหักภาษี (บาท)'),h('label',{},h('small',{},'อัตราภาษีนิติบุคคล ดูในหนังสือรับรอง'),corp),
   h('b',{},'🌏 หุ้นต่างประเทศ'),num('foreign','ปันผลที่นำเข้าไทย ก่อนหักภาษี (บาท)'),num('wht','ภาษีที่ต่างประเทศหักไว้ (บาท) กรอกเฉพาะประเทศที่มีอนุสัญญากับไทย'),
   h('button',{className:'main'},'คำนวณ'),out);
+ const got=load('divsum',null);if(got){f.elements.thai.value=Math.round(got.thai)||'';f.elements.foreign.value=Math.round(got.foreign)||''}
  f.onsubmit=ev=>{ev.preventDefault();
   const v=k=>Math.max(0,+f.elements[k].value||0),r=divTaxMath(v('net'),v('thai'),+corp.value,v('foreign'),v('wht'));
   const hero=(t,x)=>h('div',{className:'hero'},h('span',{},t),h('b',{},money(Math.round(Math.abs(x)*100)/100)));
@@ -569,6 +570,7 @@ function riskList(s,stocks){
  if(c.length>=60){const r=c.slice(1).map((v,i)=>v/c[i]-1),m=r.reduce((a,x)=>a+x,0)/r.length;
   vol=Math.sqrt(r.reduce((a,x)=>a+(x-m)**2,0)/(r.length-1)*245)*100;
   let top=c[0];dd=0;c.forEach(v=>{top=Math.max(top,v);dd=Math.max(dd,(top-v)/top*100)})}
+ if(vol===null&&s.vol!=null){vol=s.vol;dd=s.dd}
  out.push(['ราคาผันผวนต่อปี',vol===null?null:lv(vol,25,40),vol===null?'':vol.toFixed(1)+'%']);
  out.push(['เคยร่วงจากจุดสูงสุดใน 1 ปี',dd===null?null:lv(dd,20,35),dd===null?'':dd.toFixed(1)+'%']);
  out.push(['หนี้สินต่อทุน',s.de==null||FINANCE.has(s.sym)?null:s.de<0?2:lv(s.de,1,2),s.de==null||FINANCE.has(s.sym)?'':s.de+' เท่า']);
@@ -577,6 +579,36 @@ function riskList(s,stocks){
  const total=stocks.reduce((a,x)=>a+(x.q>0&&x.p>0?x.q*x.p:0),0),mine=s.q>0&&s.p>0?s.q*s.p/total*100:null;
  if(mine!==null&&total>0)out.push(['สัดส่วนในพอร์ตของเรา',lv(mine,25,40),mine.toFixed(1)+'%']);
  return out}
+function riskLevel(list){const k=list.filter(a=>a[1]!==null),hi=k.filter(a=>a[1]===2).length,mid=k.filter(a=>a[1]===1).length;
+ return k.length<3?null:hi>=2?2:hi||mid>=2?1:0}
+const lput=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+// ปฏิทินปันผลและแจ้งเตือน ของหุ้นที่ถืออยู่
+function portfolio(){
+ const own=S.stocks.filter(x=>x.q>0);
+ if(!own.length)return card(h('h2',{},'📅 ปันผลและแจ้งเตือน'),h('small',{},'กรอกจำนวนหุ้นที่ถือ แล้วกดอัปเดตราคา'));
+ const months=Array(12).fill(0),sum={thai:0,foreign:0},names=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+ own.forEach(x=>{(x.divs||[]).forEach(([m,a])=>months[m]+=a*x.q);sum[x.sym.includes(':')?'foreign':'thai']+=(+x.v||0)*x.q});
+ const pct=load('alertpct',10),prev=load('divprev',{}),alerts=[];
+ own.forEach(x=>{
+  const down=x.c>0&&x.p>0?(x.c-x.p)/x.c*100:0;
+  if(down>=pct)alerts.push(x.sym+': ราคาต่ำกว่าทุน '+down.toFixed(1)+'%');
+  if(x.e!=null&&x.e!==''&&+x.e<0)alerts.push(x.sym+': ผลประกอบการขาดทุน');
+  const v=+x.v||0,old=prev[x.sym];
+  if(x.v!=null&&x.v!==''){if(!old)prev[x.sym]={v,was:v};else if(v!==old.v)prev[x.sym]={v,was:old.v}}
+  const d=prev[x.sym];if(d&&d.v<d.was*.9)alerts.push(x.sym+': ปันผลลดจาก '+d.was+' เหลือ '+d.v+' บาท/หุ้น')});
+ lput('divprev',prev);
+ const today=new Date().toDateString();
+ if(alerts.length&&window.Notification&&Notification.permission==='granted'&&load('alertday','')!==today){
+  try{new Notification('หุ้นในพอร์ต',{body:alerts.join('\n')});lput('alertday',today)}catch(e){}}
+ const input=h('input',{type:'number',min:1,value:pct,style:'width:80px',ariaLabel:'เปอร์เซ็นต์แจ้งเตือน',onchange:e=>{lput('alertpct',+e.target.value||10);render()}});
+ return card(h('h2',{},'📅 ปันผลของเรา'),
+  row('ปันผล 12 เดือนล่าสุด (ประมาณ)',money(Math.round(sum.thai+sum.foreign))),
+  months.map((a,i)=>a>0?row('XD '+names[i],money(Math.round(a))):''),
+  h('small',{},'คิดจากจำนวนที่ถือตอนนี้ เดือนคือวันขึ้น XD เงินมักเข้าหลังจากนั้น'),
+  btn('ส่งยอดไปคิดภาษีปันผล',()=>{lput('divsum',sum);alert('ส่งแล้ว เปิดหน้าเครื่องมือ → ภาษีเงินปันผล')},'main'),
+  h('h3',{},'🔔 แจ้งเตือนหุ้น'),
+  alerts.length?alerts.map(t=>h('div',{className:'xrow bad'},h('span',{},'⚠️ '+t))):h('p',{},'ยังไม่มีเรื่องต้องเตือน'),
+  h('label',{},'เตือนเมื่อราคาต่ำกว่าทุน (%) ',input))}
 function scoreStocks(arr){const med=sectorPE(arr);return arr.map(s=>{const{p,b,v,g,de}=s,e=normEps(s),pe=e>0?p/e:null,r=(s.r??10)/100,tg=(s.tg??3)/100;
 const c=[pe===null?null:pe<=15,b>0?p/b<=1.5:null,e!=null&&b>0?e/b>=.15:null,v!=null?v/p>=.03:null,pe&&g>=1?pe/g<=1:null,de!=null&&!FINANCE.has(s.sym)?de>=0&&de<=2:null,e>0&&b>0?Math.sqrt(22.5*e*b)>=p:null,e>0&&v!=null?v/e<=.7:null,v>0&&r>tg?v*(1+tg)/(r-tg)>=p:null,...extraChecks(s,pe,med).map(x=>x[1])].filter(x=>x!==null);
 const ok=c.filter(Boolean).length;
@@ -602,7 +634,9 @@ function backup(){
 const box=h('textarea',{rows:4,ariaLabel:'ข้อมูลสำรอง',placeholder:'วางข้อมูลสำรองที่นี่เพื่อกู้คืน',style:'width:100%;margin:8px 0;font:inherit'}),msg=h('small',{});
 let sure=false;box.oninput=()=>{sure=false};
 return card(h('h2',{},'สำรองและกู้คืนข้อมูล'),box,
-btn('สำรองข้อมูล',async()=>{box.value=JSON.stringify(S);box.select();try{await navigator.clipboard.writeText(box.value);msg.textContent='คัดลอกแล้ว นำไปวางเก็บในแอปโน้ต'}catch(e){msg.textContent='กดค้างที่ข้อความแล้วคัดลอกทั้งหมดไปเก็บ'}},'main'),' ',
+btn('ดาวน์โหลดไฟล์สำรอง',()=>{const a=h('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'money-backup-'+new Date().toISOString().slice(0,10)+'.json'});a.click()},'main'),
+ h('label',{},h('small',{},'เลือกไฟล์สำรอง แล้วกดกู้คืน'),h('input',{type:'file',accept:'.json,application/json',onchange:async e=>{const file=e.target.files[0];if(file){box.value=await file.text();msg.textContent='อ่านไฟล์แล้ว กดกู้คืนได้'}}})),
+ btn('สำรองข้อมูล',async()=>{box.value=JSON.stringify(S);box.select();try{await navigator.clipboard.writeText(box.value);msg.textContent='คัดลอกแล้ว นำไปวางเก็บในแอปโน้ต'}catch(e){msg.textContent='กดค้างที่ข้อความแล้วคัดลอกทั้งหมดไปเก็บ'}},'main'),' ',
 btn('กู้คืน',()=>{try{const x=JSON.parse(box.value);
 if(![x.tx,x.loans,x.goals,x.stocks].every(Array.isArray)||!x.budget||!x.tx.every(t=>C[t.type]&&typeof t.amt==='number'&&typeof t.d==='string')||!x.loans.every(l=>l.n>0&&l.n<=480))throw 0;
 if(!sure){sure=true;msg.textContent='ข้อมูลปัจจุบันจะถูกแทนที่ กดกู้คืนอีกครั้งเพื่อยืนยัน';return}

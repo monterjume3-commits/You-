@@ -80,7 +80,7 @@ function stockPrices(){
   try{const u=new URL(url.value.trim());u.searchParams.set('symbols',S.stocks.map(s=>s.sym).join(','));
    const r=await(await fetch(u)).json();if(r.error)throw new Error(r.error);
    const d=iso(),miss=[],before=JSON.stringify(S.stocks);
-   S.stocks.forEach(s=>{const p=r.prices[s.sym];if(!p){miss.push(s.sym);return}s.hist=[...(s.hist||[{d:'ก่อนหน้า',p:s.p}]).filter(x=>x.d!==d),{d,p}].slice(-60);s.p=p;const i=r.info?.[s.sym];if(i){if(i.div>0)s.v=i.div;s.ccy=i.ccy;s.rate=i.rate;s.native=i.native;s.h52=i.high;s.l52=i.low;s.closes=i.closes;s.dates=i.dates;for(const k of ['e','b','de','g','ep','ea','ny','loss','ocf','ni','fcf','dp','dyr','liq'])if(i[k]!=null)s[k]=i[k];s.asof=i.asof}});
+   S.stocks.forEach(s=>{const p=r.prices[s.sym];if(!p){miss.push(s.sym);return}s.hist=[...(s.hist||[{d:'ก่อนหน้า',p:s.p}]).filter(x=>x.d!==d),{d,p}].slice(-60);s.p=p;const i=r.info?.[s.sym];if(i){if(i.div>0)s.v=i.div;s.ccy=i.ccy;s.rate=i.rate;s.native=i.native;s.h52=i.high;s.l52=i.low;s.closes=i.closes;s.dates=i.dates;for(const k of ['e','b','de','g','ep','ea','ny','loss','ocf','ni','fcf','dp','dyr','liq','vol','dd','divs'])if(i[k]!=null)s[k]=i[k];s.asof=i.asof}});
    put('stockAt',new Date().toLocaleTimeString('th-TH'));
    if(b.dataset.quiet){if(JSON.stringify(S.stocks)!==before){try{localStorage.setItem('stocks',JSON.stringify(S.stocks))}catch(e){}window.cloudChanged?.();if(!document.activeElement?.matches('input,select,textarea'))render()}}else{save();alert(miss.length?'ไม่พบราคา: '+miss.join(', '):'อัปเดตราคาแล้ว')}}
   catch(e){st.textContent='ดึงราคาไม่สำเร็จ: '+e.message}
@@ -161,7 +161,12 @@ async function scan(){
  if(!link){scanMsg='ใส่ลิงก์สคริปต์ก่อน';drawScan();return}
  scanning=true;done=0;total=list.length;scanMsg='';drawScan();
  const found=[],parts=[],miss=[];let next=0;
- for(let i=0;i<list.length;i+=10)parts.push(list.slice(i,i+10));
+ // ใช้ข้อมูลที่สคริปต์ดึงเก็บไว้ก่อน แล้วดึงสดเฉพาะตัวที่ยังไม่มี
+ let bulk={prices:{},info:{}};
+ try{const u=new URL(link);u.searchParams.set('action','all');const r=await(await fetch(u)).json();if(r.prices)bulk=r}catch(e){}
+ const todo=list.filter(sym=>{if(!bulk.prices[sym])return true;
+  found.push({...S.stocks.find(x=>x.sym===sym),...bulk.info[sym],sym,p:bulk.prices[sym],v:bulk.info[sym].div});done++;return false});
+ for(let i=0;i<todo.length;i+=10)parts.push(todo.slice(i,i+10));
  // ดึงหนึ่งชุด คืนรายชื่อตัวที่ดึงไม่ได้
  const pull=async part=>{
   try{const u=new URL(link);u.searchParams.set('symbols',part.join(','));
@@ -215,7 +220,7 @@ function scanner(){
     const{div,...s}=x.data;if(!S.stocks.some(y=>y.sym===s.sym))S.stocks.push(s);pick=s.sym;save();scrollTo(0,0)}},
    h('span',{className:'no'},i+1),
    h('span',{},h('b',{},x.sym),h('small',{},money(x.data.p)),
-    h('span',{className:'chips'},chip('P/E '+(x.pe?x.pe.toFixed(1):'-'),x.pe>0&&x.pe<4),chip('ปันผล '+(x.dy!=null?x.dy.toFixed(1)+'%':'-'),x.dy>12),x.liq!=null&&x.liq<1e6?chip('สภาพคล่องต่ำ',true):''),
+    h('span',{className:'chips'},chip('P/E '+(x.pe?x.pe.toFixed(1):'-'),x.pe>0&&x.pe<4),chip('ปันผล '+(x.dy!=null?x.dy.toFixed(1)+'%':'-'),x.dy>12),(l=>l===null?'':chip('เสี่ยง'+['ต่ำ','กลาง','สูง'][l],l===2))(riskLevel(riskList(x.data,[]))),x.liq!=null&&x.liq<1e6?chip('สภาพคล่องต่ำ',true):''),
     kind==='score'?h('span',{className:'bar'},fill):''),
    h('span',{className:'end'},h('b',{},kind==='score'?x.ok+'/'+x.n:kind==='div'?x.dy.toFixed(1)+'%':'⚠️'),h('small',{},kind==='score'?'ผ่านเกณฑ์':kind==='div'?'ปันผล':'ควรเช็ก')))};
  // แท็บป้ายเตือนแยกตามสาเหตุ หุ้นหนึ่งตัวอยู่กลุ่มเดียว
