@@ -243,7 +243,7 @@ head.setAttribute('aria-controls','stockbody');
 const fold=()=>{sbody.hidden=!stockOpen;head.setAttribute('aria-expanded',stockOpen);arrow.textContent=stockOpen?'ซ่อน ▴':'แสดง ▾';hint.textContent=stockOpen?'ช่องที่ไม่มีข้อมูลเว้นว่างได้':'แตะเพื่อกรอกหรือแก้ไขตัวเลข'+(pick?' · '+pick:'')};
 const f=h('form',{className:'stockform'},h('h2',{},head),sbody);
 fold();
-const analyze=x=>{const{p,b,v,g,de,one,ep,ea}=x,e=normEps(x),pe=e>0?p/e:null;
+const analyze=x=>{const{p,b,v,de,one,ep,ea}=x,g=normG(x),e=normEps(x),pe=e>0?p/e:null;
 const notes=[];
 if(one&&x.e!=null)notes.push('หักกำไรพิเศษแล้ว EPS ปกติ = '+e.toFixed(2)+' บาท (จาก '+x.e+') ทุกสูตรที่ใช้ EPS ใช้ค่านี้');
 if(one>0&&x.e>0&&one/x.e>.2)notes.push('🔎 กำไรพิเศษคิดเป็น '+Math.round(one/x.e*100)+'% ของกำไร ปีหน้าอาจไม่มีอีก');
@@ -256,7 +256,7 @@ let iv=null;
 if(base>0&&g!==null&&r>tg){let c=base,pv=0;for(let y=1;y<=10;y++){c*=1+Math.min(g,15)/100;pv+=c/(1+r)**y}iv=pv+c*(1+tg)/(r-tg)/(1+r)**10}
 // stock-result
 let pass=0,total=0;const failed=[];
-const line=(name,mean,formula,val,unit,rule,ok,isPrice)=>{const st=val===null?null:ok(val);
+const line=(name,mean,formula,val,unit,rule,ok,isPrice,fail)=>{const st=fail?false:val===null?null:ok(val);
 if(st!==null){total++;if(st)pass++;else failed.push(name)}
 const cls=st===null?'na':st?'good':'bad',mark=st===null?'–':st?'✓':'!';
 const info=[h('small',{},mean),h('small',{},'สูตร: '+formula),h('small',{},'เกณฑ์: '+rule)];
@@ -269,10 +269,10 @@ const prices=[],axes=[];
 const radar=extra=>{const svg=(t,a,text)=>{const el=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)el.setAttribute(k,a[k]);if(text!=null)el.textContent=text;return el};
 const at=(i,d)=>{const a=-Math.PI/2+2*Math.PI*i/axes.length;return[180+d*Math.cos(a),150+d*Math.sin(a)]};
 const ring=(d,cls)=>svg('polygon',{points:axes.map((x,i)=>at(i,typeof d==='function'?d(x):d).join()).join(' '),class:cls});
-const g=svg('svg',{viewBox:'0 -10 360 320',class:'radar',role:'img','aria-label':'ใยแมงมุม '+axes.map(x=>x.name+' '+(x.val===null?'ไม่มีข้อมูล':x.val.toFixed(2)+x.unit+(x.cls==='good'?' ผ่าน':' ไม่ผ่าน'))).join(', ')});
+const g=svg('svg',{viewBox:'0 -10 360 320',class:'radar',role:'img','aria-label':'ใยแมงมุม '+axes.map(x=>x.name+' '+(x.val===null?(x.cls==='bad'?'ไม่ผ่าน':'ไม่มีข้อมูล'):x.val.toFixed(2)+x.unit+(x.cls==='good'?' ผ่าน':' ไม่ผ่าน'))).join(', ')});
 g.append(...[27.5,82.5,110].map(d=>ring(d,'rweb')),...axes.map((x,i)=>{const[x2,y2]=at(i,110);return svg('line',{x1:180,y1:150,x2,y2,class:'rweb'})}),ring(x=>110*x.score,'rarea'),ring(55,'rlimit'));
 axes.forEach((x,i)=>{const[cx,cy]=at(i,110*x.score),[tx,ty]=at(i,142);
-g.append(svg('circle',{cx,cy,r:5,class:'rdot '+x.cls}),svg('text',{x:tx,y:ty,class:'rlab '+x.cls},x.mark+' '+x.name),svg('text',{x:tx,y:ty+15,class:'rnum'},x.val===null?'ไม่มีข้อมูล':x.val.toFixed(2)+(x.unit==='%'?'%':'')))});
+g.append(svg('circle',{cx,cy,r:5,class:'rdot '+x.cls}),svg('text',{x:tx,y:ty,class:'rlab '+x.cls},x.mark+' '+x.name),svg('text',{x:tx,y:ty+15,class:'rnum'},x.val===null?(x.cls==='bad'?'ไม่ผ่าน':'ไม่มีข้อมูล'):x.val.toFixed(2)+(x.unit==='%'?'%':'')))});
 return h('section',{},h('h3',{},'🕸️ จุดแข็ง จุดอ่อน'),g,h('small',{},'จุดนอกเส้นประ = ผ่านเกณฑ์ ยิ่งไกลยิ่งดี'),extra,
 h('details',{className:'rmore'},h('summary',{},'ดูสูตรและเกณฑ์'),axes.map(x=>[h('b',{},x.full),x.info])))};
 const group=(title,...rows)=>h('section',{},rows);
@@ -287,16 +287,16 @@ h('div',{className:'pval'},h('b',{},x.val===null?'–':x.val.toFixed(2),x.val===
 h('details',{className:'rmore'},h('summary',{},'ดูสูตรและเกณฑ์'),prices.map(x=>[h('b',{},x.name),x.info])))};
 const sections=[
 group('💰 ราคาถูกหรือแพง',
-line('P/E','จ่ายกี่เท่าของกำไร','ราคา ÷ EPS',pe,' เท่า','ไม่เกิน 15',n=>n<=15),
-line('P/BV','จ่ายกี่เท่าของมูลค่าทางบัญชี','ราคา ÷ BVPS',b>0?p/b:null,' เท่า','ไม่เกิน 1.5',n=>n<=1.5),
-line('PEG','ราคาเทียบการเติบโต','P/E ÷ %การเติบโต',pe&&g>=1?pe/g:null,'','ไม่เกิน 1',n=>n<=1),
+line('P/E','จ่ายกี่เท่าของกำไร','ราคา ÷ EPS',pe,' เท่า','ไม่เกิน 15',n=>n<=15,false,e!=null&&e<=0),
+line('P/BV','จ่ายกี่เท่าของมูลค่าทางบัญชี','ราคา ÷ BVPS',b>0?p/b:null,' เท่า','ไม่เกิน 1.5',n=>n<=1.5,false,b!=null&&b<=0),
+line('PEG','ราคาเทียบการเติบโต','P/E ÷ %การเติบโต',pe&&g>=1?pe/g:null,'','ไม่เกิน 1',n=>n<=1,false,e!=null&&g!=null&&!(e>0&&g>=1)),
 ),
 group('🏢 กิจการแข็งแรงไหม',
-line('ROE โดยประมาณ','เงินทุนทำกำไรได้ดีแค่ไหน','EPS ÷ BVPS',e!==null&&b>0?e/b*100:null,'%','15% ขึ้นไป',n=>n>=15),
-line('D/E','หนี้เทียบกับทุน','ตามที่กรอก',de,' เท่า','ไม่เกิน 2',n=>n>=0&&n<=2)),
+line('ROE โดยประมาณ','เงินทุนทำกำไรได้ดีแค่ไหน','EPS ÷ BVPS',e!==null&&b>0?e/b*100:null,'%','15% ขึ้นไป',n=>n>=15,false,e!=null&&b!=null&&b<=0),
+line('D/E','หนี้เทียบกับทุน','ตามที่กรอก',de,' เท่า','ไม่เกิน 2',n=>n>=0&&n<=2,false,b!=null&&b<=0&&!FINANCE.has(x.sym))),
 group('💵 เงินปันผล',
 line('อัตราปันผล','ได้ปันผลปีละกี่ %','ปันผล ÷ ราคา',v!==null?v/p*100:null,'%','3% ขึ้นไป',n=>n>=3),
-line('Payout Ratio','แบ่งกำไรมาจ่ายกี่ %','ปันผล ÷ EPS',e>0&&v!==null?v/e*100:null,'%','ไม่เกิน 70%',n=>n<=70)),
+line('Payout Ratio','แบ่งกำไรมาจ่ายกี่ %','ปันผล ÷ EPS',e>0&&v!==null?v/e*100:null,'%','ไม่เกิน 70%',n=>n<=70,false,e!=null&&e<=0&&v!=null)),
 h('div',{},
 line('จากปันผล (DDM)','ควรไม่ต่ำกว่าราคาตอนนี้','ปันผล × (1+โต) ÷ (ผลตอบแทนที่ต้องการ − โต)',v>0&&r>tg?v*(1+tg)/(r-tg):null,' บาท','ไม่ต่ำกว่าราคาหุ้น',n=>n>=p,true),
 line('Graham','ควรไม่ต่ำกว่าราคาตอนนี้','√(22.5 × EPS × BVPS)',e>0&&b>0?Math.sqrt(22.5*e*b):null,' บาท','ไม่ต่ำกว่าราคาหุ้น',n=>n>=p,true),
@@ -541,6 +541,8 @@ if(now<old)S.tx=S.tx.filter(t=>!(t.loan===l.id&&t.k>now));
 l.paid=now;save()}
 // EPS ที่ตัดกำไร/ขาดทุนพิเศษออกแล้ว
 function normEps(s){return s.e==null?s.e:s.e-(s.one||0)}
+// %กำไรโตหลังหักรายการพิเศษ (ถ้าไม่มีข้อมูลพอ ใช้ค่าที่กรอก)
+function normG(s){return s.one&&s.ep>0&&s.e!=null?(normEps(s)-s.ep)/s.ep*100:s.g}
 // ธนาคาร การเงิน ประกัน: หนี้สูงตามลักษณะธุรกิจ จึงไม่ใช้เกณฑ์ D/E
 const FINANCE=new Set('BBL KBANK KTB SCB TTB TISCO KKP CIMBT LHFG TCAP KTC MTC SAWAD TIDLOR AEONTS ASK THANI MICRO SAK TK BLA TLI TIPH BKI THRE THREL AYUD US:JPM US:BAC US:WFC US:C US:GS US:MS US:AXP US:BLK HK:0005 HK:0939 HK:1398 HK:1299 HK:2318 JP:8306'.split(' '));
 const warnings=x=>[x.dy>12?'ปันผลสูงผิดปกติ':'',x.pe>0&&x.pe<4?'P/E ต่ำผิดปกติ':'',x.liq!=null&&x.liq<1e6?'สภาพคล่องต่ำ':''].filter(Boolean).join(' · ');
@@ -558,11 +560,11 @@ function sectorPE(arr){
 function extraChecks(s,pe,med){
  const fin=FINANCE.has(s.sym),m=med[SECTOR[s.sym]];
  return[['ไม่มีปีที่ขาดทุน',s.ny>=3?s.loss===0:null],
-  ['กำไรไม่ต่ำกว่าค่าเฉลี่ยปีก่อนๆ',s.e!=null&&s.ea!=null?s.e>=s.ea:null],
+  ['กำไรไม่ต่ำกว่าค่าเฉลี่ยปีก่อนๆ',s.e!=null&&s.ea!=null?normEps(s)>=s.ea:null],
   ['เงินสดจากกิจการไม่น้อยกว่ากำไร',!fin&&s.ocf!=null&&s.ni>0?s.ocf>=s.ni:null],
   ['เงินสดอิสระพอจ่ายปันผล',!fin&&s.fcf!=null&&s.dp>0?s.fcf>=s.dp:null],
   ['จ่ายปันผลต่อเนื่อง 5 ปีขึ้นไป',s.dyr!=null?s.dyr>=5:null],
-  ['P/E ไม่สูงกว่าค่ากลางกลุ่ม'+(m?' '+SECTOR[s.sym]+' ('+m.toFixed(1)+')':''),pe&&m?pe<=m:null]]}
+  ['P/E ไม่สูงกว่าค่ากลางกลุ่ม'+(m?' '+SECTOR[s.sym]+' ('+m.toFixed(1)+')':''),m&&s.e!=null?pe>0&&pe<=m:null]]}
 // ความเสี่ยง: ระดับ 0 ต่ำ, 1 กลาง, 2 สูง, null ไม่มีข้อมูล
 function riskList(s,stocks){
  const c=(s.closes||[]).filter(v=>v>0),lv=(v,mid,hi)=>v>hi?2:v>mid?1:0,out=[];
@@ -609,8 +611,8 @@ function portfolio(){
   h('h3',{},'🔔 แจ้งเตือนหุ้น'),
   alerts.length?alerts.map(t=>h('div',{className:'xrow bad'},h('span',{},'⚠️ '+t))):h('p',{},'ยังไม่มีเรื่องต้องเตือน'),
   h('label',{},'เตือนเมื่อราคาต่ำกว่าทุน (%) ',input))}
-function scoreStocks(arr){const med=sectorPE(arr);return arr.map(s=>{const{p,b,v,g,de}=s,e=normEps(s),pe=e>0?p/e:null,r=(s.r??10)/100,tg=(s.tg??3)/100;
-const c=[pe===null?null:pe<=15,b>0?p/b<=1.5:null,e!=null&&b>0?e/b>=.15:null,v!=null?v/p>=.03:null,pe&&g>=1?pe/g<=1:null,de!=null&&!FINANCE.has(s.sym)?de>=0&&de<=2:null,e>0&&b>0?Math.sqrt(22.5*e*b)>=p:null,e>0&&v!=null?v/e<=.7:null,v>0&&r>tg?v*(1+tg)/(r-tg)>=p:null,...extraChecks(s,pe,med).map(x=>x[1])].filter(x=>x!==null);
+function scoreStocks(arr){const med=sectorPE(arr);return arr.map(s=>{const{p,b,v,de}=s,g=normG(s),e=normEps(s),pe=e>0?p/e:null,r=(s.r??10)/100,tg=(s.tg??3)/100;
+const c=[e==null?null:e>0&&pe<=15,b==null?null:b>0&&p/b<=1.5,e==null||b==null?null:b>0&&e/b>=.15,v!=null?v/p>=.03:null,e==null||g==null?null:e>0&&g>=1&&pe/g<=1,FINANCE.has(s.sym)?null:b<=0&&b!=null?false:de!=null?de>=0&&de<=2:null,e==null||b==null?null:e>0&&b>0&&Math.sqrt(22.5*e*b)>=p,e==null||v==null?null:e>0&&v/e<=.7,v>0&&r>tg?v*(1+tg)/(r-tg)>=p:null,...extraChecks(s,pe,med).map(x=>x[1])].filter(x=>x!==null);
 const ok=c.filter(Boolean).length;
 return{sym:s.sym,liq:s.liq,pe,dy:v!=null&&p>0?v/p*100:null,ok,n:c.length,sc:c.length?ok/c.length:-1}}).sort((a,b)=>b.sc-a.sc||b.ok-a.ok||(b.dy||0)-(a.dy||0))}
 function compare(){
